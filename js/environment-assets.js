@@ -8,40 +8,35 @@ const ASSET_ROOT = './assets/external/';
 function prepareModel(root, { castShadow = false, receiveShadow = true } = {}) {
   root.traverse((object) => {
     if (!object.isMesh) return;
-    object.castShadow = castShadow;
-    object.receiveShadow = receiveShadow;
-    object.frustumCulled = true;
-    if (object.material) {
-      const materials = Array.isArray(object.material) ? object.material : [object.material];
-      materials.forEach((material) => {
-        material.side = THREE.DoubleSide;
-        material.needsUpdate = true;
-      });
-    }
+    object.castShadow = castShadow; object.receiveShadow = receiveShadow; object.frustumCulled = true;
+    if (object.material) (Array.isArray(object.material) ? object.material : [object.material]).forEach((m) => { m.side = THREE.DoubleSide; m.needsUpdate = true; });
   });
   return root;
 }
-
 function fitToHeight(root, height) {
-  const bounds = new THREE.Box3().setFromObject(root);
-  const size = bounds.getSize(new THREE.Vector3());
-  const scale = height / Math.max(size.x, size.y, size.z, 0.001);
-  root.scale.setScalar(scale);
   root.updateMatrixWorld(true);
-  const fitted = new THREE.Box3().setFromObject(root);
-  root.position.y -= fitted.min.y;
+  const size = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3());
+  root.scale.multiplyScalar(height / Math.max(size.x,size.y,size.z,0.001));
+  root.updateMatrixWorld(true);
+  root.position.y -= new THREE.Box3().setFromObject(root).min.y;
   return root;
 }
-
-function load(loader, path) {
-  return new Promise((resolve, reject) => {
-    loader.load(path, resolve, undefined, reject);
+function load(loader,path) { return new Promise((resolve,reject)=>loader.load(path,resolve,undefined,reject)); }
+function extractNamedObjects(root, pattern) {
+  const found=[];
+  root.traverse((object)=>{
+    if(object===root || !pattern.test(object.name||"")) return;
+    const clone=object.clone(true);
+    clone.position.set(0,0,0); clone.rotation.set(0,0,0); clone.scale.set(1,1,1);
+    clone.updateMatrixWorld(true); found.push(clone);
   });
+  return found;
 }
+function seeded(index,salt=1) { const v=Math.sin(index*127.1+salt*311.7)*43758.5453; return v-Math.floor(v); }
 
 export async function loadEnvironmentAssets(world) {
   const loader = new GLTFLoader();
-  const report = { grass: 0, rocks: 0, forestPacks: 0, waveMeshes: 0, fishReady: false };
+  const report = { grass: 0, rocks: 0, trees: 0, plants: 0, waveMeshes: 0, fishReady: false };
 
   const jobs = await Promise.allSettled([
     load(loader, `${ASSET_ROOT}grass/scene.gltf`),
@@ -50,94 +45,60 @@ export async function loadEnvironmentAssets(world) {
     load(loader, `${ASSET_ROOT}freshwater-grouper/scene.gltf`),
     load(loader, `${ASSET_ROOT}ocean-wave/scene.gltf`),
     load(loader, `${ASSET_ROOT}ocean-wave-maya/scene.gltf`),
-    load(loader, `${ASSET_ROOT}forest-mountain-landscape/scene.gltf`),
     load(loader, `${ASSET_ROOT}psx-houses/scene.gltf`)
   ]);
 
-  const [grassResult, rockResult, forestResult, fishResult, waveResult, mayaWaveResult, mountainLandscapeResult, psxHousesResult] = jobs;
+  const [grassResult, rockResult, forestResult, fishResult, waveResult, mayaWaveResult, psxHousesResult] = jobs;
   const dawn = world.islands.find((island) => island.id === 'dawn-mainland');
   const anchor = dawn?.center || new THREE.Vector3(0, 0, -75);
   const anchorY = dawn?.groundY ?? 2.0;
 
   if (grassResult.status === 'fulfilled') {
-    const grass = prepareModel(grassResult.value.scene, { castShadow: false });
-    const positions = [
-      [22, -190], [42, -205], [62, -218], [78, -235],
-      [-22, -215], [-42, -235], [-62, -250], [-82, -260],
-      [18, -280], [42, -292], [66, -275], [-18, -290],
-      [94, -205], [108, -225], [-100, -225], [-112, -245],
-      [6, -245], [28, -255], [-34, -265], [54, -245]
-    ];
-    positions.forEach(([x, z], index) => {
-      const patch = grass.clone(true);
-      fitToHeight(patch, 3.6 + (index % 4) * 0.35);
-      patch.position.y += world.getGroundHeightAt?.(new THREE.Vector3(anchor.x + x, 0, anchor.z + z + 75), dawn) ?? anchorY;
-      patch.position.x += anchor.x + x;
-      patch.position.z += anchor.z + z + 75;
-      patch.rotation.y = (index * 2.399) % (Math.PI * 2);
-      patch.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-      world.scene.add(patch);
-      report.grass++;
-    });
-  } else {
-    console.warn('Optional grass model could not load; keeping procedural ground cover.', grassResult.reason);
-  }
+    // One plant source consists of reeds + base meshes; clone only that plant.
+    const plantSource = grassResult.value.scene.getObjectByName('Grass_Reeds_LOD0');
+    if (plantSource) {
+      for (let i=0;i<34;i++) {
+        const angle=i*2.399963, radius=34+seeded(i,7)*116;
+        const x=Math.cos(angle)*radius, z=-190-Math.abs(Math.sin(angle))*125-seeded(i,9)*28;
+        const plant=prepareModel(plantSource.clone(true),{castShadow:false,receiveShadow:true});
+        fitToHeight(plant,1.1*(0.55+seeded(i,13)*1.15));
+        const wx=anchor.x+x, wz=anchor.z+z+75;
+        const gy=world.getGroundHeightAt?.(new THREE.Vector3(wx,0,wz),dawn)??anchorY;
+        plant.position.x+=wx; plant.position.y+=gy; plant.position.z+=wz;
+        plant.rotation.y=seeded(i,21)*Math.PI*2; world.scene.add(plant); report.plants++;
+      }
+    } else console.warn('Single grass plant node Grass_Reeds_LOD0 not found.');
+  } else console.warn('Optional grass model could not load.',grassResult.reason);
 
   if (rockResult.status === 'fulfilled') {
-    const rockSource = prepareModel(rockResult.value.scene, { castShadow: true });
-    const placements = [
-      [-174, -155, 1.15], [-154, -92, .82], [178, -128, 1.05],
-      [196, -58, .76], [-185, 28, .9], [180, 65, 1.1],
-      [-118, -320, .88], [126, -330, 1.0]
-    ];
-    placements.forEach(([x, z, factor], index) => {
-      const rock = rockSource.clone(true);
-      fitToHeight(rock, 4.4 * factor);
-      rock.position.y += world.getGroundHeightAt?.(new THREE.Vector3(anchor.x + x, 0, anchor.z + z + 75), dawn) ?? anchorY;
-      rock.position.x += anchor.x + x;
-      rock.position.z += anchor.z + z + 75;
-      rock.rotation.y = index * 1.71;
-      world.scene.add(rock);
-      report.rocks++;
+    const rockSources=extractNamedObjects(rockResult.value.scene,/^Rock(?:s)?(?:[._ ]|$)/i);
+    const sites=[[-174,-155],[-154,-92],[178,-128],[196,-58],[-185,28],[180,65],[-118,-320],[126,-330],[-136,-260],[148,-246],[-202,-205],[205,-180]];
+    sites.forEach(([x,z],i)=>{
+      if(!rockSources.length)return;
+      const rock=prepareModel(rockSources[i%rockSources.length].clone(true),{castShadow:true,receiveShadow:true});
+      fitToHeight(rock,2.8+seeded(i,31)*2.6);
+      const wx=anchor.x+x,wz=anchor.z+z+75,gy=world.getGroundHeightAt?.(new THREE.Vector3(wx,0,wz),dawn)??anchorY;
+      rock.position.x+=wx;rock.position.y+=gy;rock.position.z+=wz;rock.rotation.y=seeded(i,37)*Math.PI*2;
+      world.scene.add(rock);report.rocks++;
     });
-  } else {
-    console.warn('Optional rock model could not load; keeping procedural rocks.', rockResult.reason);
-  }
+  } else console.warn('Optional rock model could not load.',rockResult.reason);
 
   if (forestResult.status === 'fulfilled') {
-    // Use the licensed 3D forest-tree GLTF pack for every tree silhouette.
-    // Several groves at different scales create a continuous forest edge from
-    // the foothills up into Mount Colubo without the old procedural sphere trees.
-    const grovePlacements = [
-      { x: -154, z: -178, height: 42, rotation: -0.28 },
-      { x: -104, z: -224, height: 34, rotation: 0.62 },
-      { x: -42, z: -274, height: 48, rotation: 1.18 },
-      { x: 58, z: -252, height: 38, rotation: -0.74 },
-      { x: 116, z: -204, height: 31, rotation: 2.12 },
-      { x: 6, z: -192, height: 36, rotation: 0.24 }
-    ];
-    grovePlacements.forEach((placement, index) => {
-      const grove = prepareModel(forestResult.value.scene.clone(true), { castShadow: true, receiveShadow: true });
-      fitToHeight(grove, placement.height);
-      const worldX = anchor.x + placement.x;
-      const worldZ = anchor.z + placement.z + 75;
-      const groundY = world.getGroundHeightAt?.(new THREE.Vector3(worldX, 0, worldZ), dawn) ?? anchorY;
-      grove.position.x += worldX;
-      grove.position.y += groundY;
-      grove.position.z += worldZ;
-      grove.rotation.y = placement.rotation;
-      grove.traverse((object) => {
-        if (!object.isMesh) return;
-        object.castShadow = true;
-        object.receiveShadow = true;
-        object.frustumCulled = true;
-      });
-      world.scene.add(grove);
-      report.forestPacks++;
-    });
-  } else {
-    console.warn('Optional 3D forest tree pack could not load; no procedural replacement trees are generated.', forestResult.reason);
-  }
+    // Each Background_Tree_Atlas node is an isolated tree; never clone RootNode.
+    const treeSources=extractNamedObjects(forestResult.value.scene,/^Background_Tree_Atlas(?:\.\d+)?$/);
+    for(let i=0;i<46;i++){
+      const angle=i*2.399963,radius=52+seeded(i,41)*142;
+      const x=Math.cos(angle)*radius,z=-164-Math.abs(Math.sin(angle))*166-seeded(i,43)*32;
+      // Preserve open village/trail clearings.
+      if((Math.abs(x)<30&&z>-245)||(Math.abs(x+92)<22&&z>-218)||!treeSources.length)continue;
+      const tree=prepareModel(treeSources[i%treeSources.length].clone(true),{castShadow:true,receiveShadow:true});
+      const tier=i%13===0?1.85:i%5===0?1.38:i%3===0?0.98:0.68;
+      fitToHeight(tree,13.5*tier*(0.88+seeded(i,47)*0.24));
+      const wx=anchor.x+x,wz=anchor.z+z+75,gy=world.getGroundHeightAt?.(new THREE.Vector3(wx,0,wz),dawn)??anchorY;
+      tree.position.x+=wx;tree.position.y+=gy;tree.position.z+=wz;tree.rotation.y=seeded(i,53)*Math.PI*2;
+      world.scene.add(tree);report.trees++;
+    }
+  } else console.warn('Optional forest tree pack could not load.',forestResult.reason);
 
   // One animated crest mesh adds a readable breaking-wave accent offshore.
   // The base ocean remains the primary water surface and continues its existing
@@ -201,32 +162,9 @@ export async function loadEnvironmentAssets(world) {
     console.warn('Optional Maya ocean-wave model could not load; existing ocean effects remain active.', mayaWaveResult.reason);
   }
 
-  // A single mountain-forest landscape set piece expands the Dawn Island
-  // wilderness silhouette. Keep it as a distant scenic feature, not a new
-  // collision surface; the existing island terrain and movement remain intact.
-  if (mountainLandscapeResult.status === 'fulfilled') {
-    const mountainLandscape = prepareModel(mountainLandscapeResult.value.scene, {
-      castShadow: false,
-      receiveShadow: false
-    });
-    // Sketchfab's exported scene already includes its source-axis conversion.
-    fitToHeight(mountainLandscape, 148);
-    // Place the scenic forest/mountain asset over the Mount Colubo uplands,
-    // inside the Dawn mainland outline instead of beyond its eastern shore.
-    mountainLandscape.position.x += anchor.x + 18;
-    mountainLandscape.position.z += anchor.z - 172;
-    mountainLandscape.position.y += (world.getGroundHeightAt?.(new THREE.Vector3(anchor.x + 18, 0, anchor.z - 172), dawn) ?? anchorY) - 0.35;
-    mountainLandscape.traverse((object) => {
-      if (!object.isMesh) return;
-      object.castShadow = false;
-      object.receiveShadow = true;
-      object.frustumCulled = true;
-    });
-    world.scene.add(mountainLandscape);
-    report.mountainLandscapes = 1;
-  } else {
-    console.warn('Optional mountain-forest landscape could not load; keeping existing island scenery.', mountainLandscapeResult.reason);
-  }
+  // The forest-mountain GLTF is a pre-composed scene with hundreds of duplicated
+  // objects, not a single mountain mesh. The island terrain is authoritative.
+  report.mountainLandscapes = 0;
 
   // Low-poly PSX-style buildings add a compact architectural cluster to
   // Shells Town. Keep this as visual set dressing so existing paths, NPCs,
