@@ -1473,6 +1473,8 @@ for (const endZ of [-depth / 2 - 0.12, depth / 2 + 0.12]) {
     if (!pos || !this.islands) return null;
 
     for (const island of this.islands) {
+      // The Dawn mainland mesh has a cutout around the distinct Foosha starting island.
+      if (island.id === 'dawn-mainland' && Math.hypot(pos.x, pos.z) < 50) continue;
       if (island.polygon?.length) {
         let inside = false;
         const polygon = island.polygon;
