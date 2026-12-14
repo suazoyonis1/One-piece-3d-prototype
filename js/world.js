@@ -1433,6 +1433,11 @@ for (const endZ of [-depth / 2 - 0.12, depth / 2 + 0.12]) {
     return null;
   }
 
+  getDockGroundAt(pos) {
+    if (!pos) return null;
+    return Math.abs(pos.x - 5) <= 4.8 && pos.z >= 22.5 && pos.z <= 57.5 ? 2.75 : null;
+  }
+
   getShoreGroundAt(pos, maxWadeDistance = 8) {
     if (!pos) return null;
 
