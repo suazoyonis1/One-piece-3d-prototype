@@ -24,27 +24,57 @@ function fitToHeight(root, height) {
 function load(loader,path) { return new Promise((resolve,reject)=>loader.load(path,resolve,undefined,reject)); }
 function extractNamedObjects(root, pattern) {
   const found=[];
+  root.updateWorldMatrix(true,true);
   root.traverse((object)=>{
     if(object===root || !pattern.test(object.name||"")) return;
-    root.updateWorldMatrix(true, true);
+    // Keep child/mesh-local transforms and materials, but discard the source
+    // pack's inherited world rotation. Vegetation must be Y-up in the game.
     const clone=object.clone(true);
-    const worldPosition=new THREE.Vector3(), worldQuaternion=new THREE.Quaternion(), worldScale=new THREE.Vector3();
-    object.matrixWorld.decompose(worldPosition,worldQuaternion,worldScale);
-    clone.position.copy(worldPosition);
-    clone.quaternion.copy(worldQuaternion);
-    clone.scale.copy(worldScale);
+    clone.position.set(0,0,0);
+    clone.rotation.set(0,0,0);
+    clone.quaternion.identity();
+    clone.scale.set(1,1,1);
     clone.updateMatrixWorld(true);
     const bounds=new THREE.Box3().setFromObject(clone);
+    if(!Number.isFinite(bounds.min.y)||!Number.isFinite(bounds.max.y)) return;
     const center=bounds.getCenter(new THREE.Vector3());
-    clone.position.x-=center.x;
-    clone.position.z-=center.z;
-    clone.position.y-=bounds.min.y;
+    clone.position.set(-center.x,-bounds.min.y,-center.z);
     clone.updateMatrixWorld(true);
     found.push(clone);
   });
   return found;
 }
 function seeded(index,salt=1) { const v=Math.sin(index*127.1+salt*311.7)*43758.5453; return v-Math.floor(v); }
+function pointInPolygon(x,z,polygon) {
+  let inside=false;
+  for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){
+    const [xi,zi]=polygon[i],[xj,zj]=polygon[j];
+    if(((zi>z)!==(zj>z)) && x<(xj-xi)*(z-zi)/((zj-zi)||1e-6)+xi) inside=!inside;
+  }
+  return inside;
+}
+function isVegetationClearance(x,z) {
+  // Keep Foosha, Gray Terminal, Goa, roads and dock approaches readable.
+  if(Math.hypot(x,z+75)<67) return false;
+  if(x>-48&&x<48&&z>-55&&z<48) return false;
+  if(x>-16&&x<16&&z>35&&z<92) return false;
+  if(x>82&&x<183&&z>-220&&z<-88) return false;
+  if(x<-180&&x<-95&&z>-145&&z<-60) return false;
+  if(Math.abs(x)<8&&z>-390&&z<-300) return false;
+  return true;
+}
+function sampleIslandSites(dawn,count,salt) {
+  const polygon=dawn?.polygon;
+  if(!polygon?.length) return [];
+  const sites=[];
+  for(let i=0;i<count*30 && sites.length<count;i++){
+    const x=-222+seeded(i,salt)*444;
+    const z=-382+seeded(i,salt+17)*430;
+    if(!pointInPolygon(x,z,polygon)||!isVegetationClearance(x,z)) continue;
+    sites.push({x,z,scale:seeded(i,salt+29),yaw:seeded(i,salt+43)*Math.PI*2});
+  }
+  return sites;
+}
 
 export async function loadEnvironmentAssets(world) {
   const loader = new GLTFLoader();
@@ -69,16 +99,15 @@ export async function loadEnvironmentAssets(world) {
     // One plant source consists of reeds + base meshes; clone only that plant.
     const plantSource = extractNamedObjects(grassResult.value.scene, /^Grass_Reeds_LOD0$/)[0];
     if (plantSource) {
-      for (let i=0;i<34;i++) {
-        const angle=i*2.399963, radius=34+seeded(i,7)*116;
-        const x=Math.cos(angle)*radius, z=-190-Math.abs(Math.sin(angle))*125-seeded(i,9)*28;
+      const sites=sampleIslandSites(dawn,110,7);
+      sites.forEach((site)=>{
         const plant=prepareModel(plantSource.clone(true),{castShadow:false,receiveShadow:true});
-        fitToHeight(plant,1.1*(0.55+seeded(i,13)*1.15));
-        const wx=anchor.x+x, wz=anchor.z+z+75;
-        const gy=world.getGroundHeightAt?.(new THREE.Vector3(wx,0,wz),dawn)??anchorY;
-        plant.position.x+=wx; plant.position.y+=gy; plant.position.z+=wz;
-        plant.rotation.y=seeded(i,21)*Math.PI*2; world.scene.add(plant); report.plants++;
-      }
+        fitToHeight(plant,0.45+site.scale*2.15);
+        plant.rotation.set(0,site.yaw,0);
+        const groundY=world.getGroundHeightAt?.(new THREE.Vector3(site.x,0,site.z),dawn)??anchorY;
+        plant.position.set(site.x,groundY,site.z);
+        world.scene.add(plant); report.plants++;
+      });
     } else console.warn('Single grass plant node Grass_Reeds_LOD0 not found.');
   } else console.warn('Optional grass model could not load.',grassResult.reason);
 
@@ -98,18 +127,19 @@ export async function loadEnvironmentAssets(world) {
   if (forestResult.status === 'fulfilled') {
     // Each Background_Tree_Atlas node is an isolated tree; never clone RootNode.
     const treeSources=extractNamedObjects(forestResult.value.scene,/^Background_Tree_Atlas(?:\.\d+)?$/);
-    for(let i=0;i<46;i++){
-      const angle=i*2.399963,radius=52+seeded(i,41)*142;
-      const x=Math.cos(angle)*radius,z=-164-Math.abs(Math.sin(angle))*166-seeded(i,43)*32;
-      // Preserve open village/trail clearings.
-      if((Math.abs(x)<30&&z>-245)||(Math.abs(x+92)<22&&z>-218)||!treeSources.length)continue;
-      const tree=prepareModel(treeSources[i%treeSources.length].clone(true),{castShadow:true,receiveShadow:true});
-      const tier=i%13===0?1.85:i%5===0?1.38:i%3===0?0.98:0.68;
-      fitToHeight(tree,13.5*tier*(0.88+seeded(i,47)*0.24));
-      const wx=anchor.x+x,wz=anchor.z+z+75,gy=world.getGroundHeightAt?.(new THREE.Vector3(wx,0,wz),dawn)??anchorY;
-      tree.position.x+=wx;tree.position.y+=gy;tree.position.z+=wz;tree.rotation.y=seeded(i,53)*Math.PI*2;
+    const sites=sampleIslandSites(dawn,92,41);
+    sites.forEach((site,index)=>{
+      if(!treeSources.length)return;
+      const tree=prepareModel(treeSources[index%treeSources.length].clone(true),{castShadow:true,receiveShadow:true});
+      const tier=index%29===0?2.15:index%9===0?1.55:index%4===0?1.12:0.62;
+      fitToHeight(tree,7.5+site.scale*2.5);
+      tree.scale.multiplyScalar(tier);
+      // Force a pure vertical-axis yaw after scaling; no pitch/roll survives.
+      tree.rotation.set(0,site.yaw,0);
+      const groundY=world.getGroundHeightAt?.(new THREE.Vector3(site.x,0,site.z),dawn)??anchorY;
+      tree.position.set(site.x,groundY,site.z);
       world.scene.add(tree);report.trees++;
-    }
+    });
   } else console.warn('Optional forest tree pack could not load.',forestResult.reason);
 
   // One animated crest mesh adds a readable breaking-wave accent offshore.
