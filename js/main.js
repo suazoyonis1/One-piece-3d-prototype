@@ -612,7 +612,6 @@ class OnePieceGame {
         this.world
       );
 
-      const inputKeys = this.adventureUpgrade ? this.adventureUpgrade.getInput(this.keys) : this.keys;
       this.player.update(
         dt,
         inputKeys,
