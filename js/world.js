@@ -573,7 +573,7 @@ export class World {
       };
 
       const radialSegments = 20, angularSegments = 128;
-      const vertices = [], colors = [], indices = [];
+      const vertices = [], colors = [], uvs = [], indices = [];
       const sand = new THREE.Color(0xd5c19a), grass = new THREE.Color(0x91a96c);
       for (let ring = 0; ring <= radialSegments; ring++) {
         const r = radius * ring / radialSegments;
@@ -582,6 +582,7 @@ export class World {
           const x = Math.cos(angle) * r, z = Math.sin(angle) * r;
           const height = this.fooshaTerrainHeight(center.x + x, center.z + z);
           vertices.push(x, height - groundY, z);
+          uvs.push((x / radius + 1) * .5, (z / radius + 1) * .5);
           const tint = grass.clone().lerp(sand, 1 - THREE.MathUtils.smoothstep(radius - r, 1, 11));
           colors.push(tint.r, tint.g, tint.b);
         }
@@ -590,12 +591,14 @@ export class World {
         for (let slice = 0; slice < angularSegments; slice++) {
           const a = ring * (angularSegments + 1) + slice;
           const b = a + angularSegments + 1;
-          indices.push(a, b, a + 1, b, b + 1, a + 1);
+          // Counter-clockwise from above so the beach surface faces the camera.
+          indices.push(a, a + 1, b, b, a + 1, b + 1);
         }
       }
       const terrainGeometry = new THREE.BufferGeometry();
       terrainGeometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
       terrainGeometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      terrainGeometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
       terrainGeometry.setIndex(indices);
       terrainGeometry.computeVertexNormals();
       const terrainMaterial = new THREE.MeshStandardMaterial({
