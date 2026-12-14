@@ -644,75 +644,8 @@ export class World {
   }
 
   decorateIsland(center, radius, groundY) {
-    // Tropical palms and broadleaf trees with bark rings, roots and leaf-shaped fronds.
-    const treeCount = Math.max(8, Math.floor(radius / 3.9));
-    this.windFoliage ||= [];
-    const bark = new THREE.MeshStandardMaterial({color:0x76502f,roughness:.98});
-    const barkLight = new THREE.MeshStandardMaterial({color:0x9a7046,roughness:1});
-    const leafMats = [0x286c3b,0x347f43,0x4b9148,0x1d5e38].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.94,side:THREE.DoubleSide}));
-    const makeFrond = () => {
-      const verts=[], indices=[]; const rows=16, cols=4;
-      for(let a=0;a<=rows;a++){
-        const t=a/rows, width=Math.sin(Math.PI*t)*.48+.012;
-        const y=-.12-t*1.15+Math.sin(t*Math.PI)*.42;
-        for(let b=0;b<=cols;b++){
-          const u=b/cols*2-1; verts.push(t*4.25,y,u*width);
-        }
-      }
-      for(let a=0;a<rows;a++)for(let b=0;b<cols;b++){
-        const q=a*(cols+1)+b; indices.push(q,q+cols+1,q+1,q+1,q+cols+1,q+cols+2);
-      }
-      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setIndex(indices);g.computeVertexNormals();return g;
-    };
-    const frondGeo=makeFrond();
-    for (let i=0;i<treeCount;i++) {
-      const angle=Math.random()*Math.PI*2, distance=Math.random()*radius*.69;
-      const x=center.x+Math.cos(angle)*distance, z=center.z+Math.sin(angle)*distance;
-      if (isTownOrPathZone(x, z)) continue;
-      const tree=new THREE.Group();
-      const palm=Math.random()>.38;
-      const trunkHeight=palm?6.4+Math.random()*2.4:4.2+Math.random()*2.2;
-      const trunk=new THREE.Mesh(new THREE.CylinderGeometry(palm?.16:.22,palm?.34:.42,trunkHeight,12,5),bark);
-      trunk.position.y=trunkHeight/2; trunk.rotation.z=(Math.random()-.5)*.09; trunk.castShadow=true;tree.add(trunk);
-      // Raised bark bands and flared roots add scale and believable surface breakup.
-      for(let band=0;band<Math.floor(trunkHeight/.48);band++){
-        const y=.28+band*.46;
-        const ring=new THREE.Mesh(new THREE.TorusGeometry(.2+(y/trunkHeight)*.08,.018,5,14),band%2?barkLight:bark);
-        ring.rotation.x=Math.PI/2;ring.position.set(0,y,0);ring.scale.set(1,1,.9);tree.add(ring);
-      }
-      for(let r=0;r<4;r++){
-        const rootFlare=new THREE.Mesh(new THREE.ConeGeometry(.18,.95,7),bark);
-        const a=r*Math.PI/2+.4;rootFlare.position.set(Math.cos(a)*.27,.35,Math.sin(a)*.27);
-        rootFlare.rotation.z=Math.cos(a)*-.65;rootFlare.rotation.x=Math.sin(a)*.65;tree.add(rootFlare);
-      }
-      if(palm){
-        const crown=new THREE.Group();crown.position.y=trunkHeight*.91;tree.add(crown);
-        for(let j=0;j<8;j++){
-          const a=j/8*Math.PI*2;
-          const leaf=new THREE.Mesh(frondGeo,leafMats[(i+j)%leafMats.length]);
-          leaf.rotation.y=a;leaf.rotation.x=(Math.random()-.5)*.12;leaf.scale.setScalar(.86+Math.random()*.25);
-          leaf.castShadow=true;crown.add(leaf);
-          const ribCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(0,0,0),new THREE.Vector3(1.4,-.35,0),new THREE.Vector3(2.8,-.72,0),new THREE.Vector3(4.15,-1.27,0)]);
-          const rib=new THREE.Mesh(new THREE.TubeGeometry(ribCurve,12,.025,5,false),barkLight);rib.rotation.y=a;crown.add(rib);
-        }
-        const coconuts=new THREE.Mesh(new THREE.IcosahedronGeometry(.24,1),new THREE.MeshStandardMaterial({color:0x6d5836,roughness:1}));
-        coconuts.position.set(.12,-.18,.12);crown.add(coconuts);
-        this.windFoliage.push({object:crown,phase:Math.random()*6.28,amount:.035});
-      } else {
-        const crown=new THREE.Group();crown.position.y=trunkHeight*.78;tree.add(crown);
-        for(let j=0;j<9;j++){
-          const geo=new THREE.IcosahedronGeometry(1,2),a=geo.attributes.position;
-          for(let k=0;k<a.count;k++){const v=1+.045*Math.sin(a.getX(k)*8+j)*Math.cos(a.getZ(k)*7);a.setXYZ(k,a.getX(k)*v,a.getY(k)*v,a.getZ(k)*v);}geo.computeVertexNormals();
-          const blob=new THREE.Mesh(geo,leafMats[(i+j)%leafMats.length]);
-          const ang=j/9*Math.PI*2;blob.position.set(Math.cos(ang)*.9,(Math.random()-.3)*1.1,Math.sin(ang)*.9);
-          blob.scale.set(1.15+Math.random()*.45,1.05+Math.random()*.5,1.1+Math.random()*.45);blob.castShadow=true;crown.add(blob);
-        }
-        this.windFoliage.push({object:crown,phase:Math.random()*6.28,amount:.018});
-      }
-      const treeGround = this.getGroundHeightAt(new THREE.Vector3(x,0,z)) ?? groundY;
-      tree.position.set(x,treeGround,z);tree.rotation.y=Math.random()*Math.PI*2;this.scene.add(tree);
-    }
-
+    // Tree silhouettes are supplied exclusively by the imported GLTF forest assets.
+    // Keep procedural ground dressing below for rocks, grass and small shrubs only.
     // Broken rock clusters, grass tufts and fern-like ground cover add height variation.
     const rockPalette=[0x69736e,0x85877c,0x9a927f];
     const rockMaterials=rockPalette.map(color=>new THREE.MeshStandardMaterial({map:stoneTexture,bumpMap:stoneTexture,bumpScale:.17,color,roughness:.98}));
