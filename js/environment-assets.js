@@ -76,65 +76,190 @@ function sampleIslandSites(dawn,count,salt) {
   return sites;
 }
 
-function createUprightTree(seed) {
-  // Build the trunk and canopy directly in Three.js Y-up coordinates.
-  // This avoids inherited GLTF node rotations that caused sideways trees.
-  const tree = new THREE.Group();
-  const height = 7.2 + seeded(seed, 71) * 5.4;
-  const crownRadius = 2.0 + seeded(seed, 73) * 1.8;
-  const trunkHeight = height * (0.48 + seeded(seed, 79) * 0.12);
-  const trunkRadius = 0.24 + seeded(seed, 83) * 0.18;
-  const bark = new THREE.MeshStandardMaterial({ color: [0x65432d,0x765039,0x5b3c2b][seed%3], roughness: 1 });
-  const leaves = [
-    new THREE.MeshStandardMaterial({ color: 0x315d35, roughness: 1 }),
-    new THREE.MeshStandardMaterial({ color: 0x426f3c, roughness: 1 }),
-    new THREE.MeshStandardMaterial({ color: 0x597d43, roughness: 1 }),
-    new THREE.MeshStandardMaterial({ color: 0x284c31, roughness: 1 })
-  ];
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(trunkRadius*.72,trunkRadius,trunkHeight,7),bark);
-  trunk.position.y=trunkHeight/2;
-  trunk.castShadow=true; trunk.receiveShadow=true; tree.add(trunk);
-  const canopyBase=trunkHeight*.72;
-  const broadleaf=seeded(seed,89)>.36;
-  if (broadleaf) {
-    const layers=2+(seed%3);
-    for(let j=0;j<layers;j++){
-      const radius=crownRadius*(1-j*.13);
-      const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(radius*(.82+seeded(seed+j,97)*.22),1),leaves[(seed+j)%leaves.length]);
-      crown.position.set((seeded(seed+j,101)-.5)*.7,canopyBase+j*height*.105,(seeded(seed+j,103)-.5)*.7);
-      crown.scale.set(1,0.82+seeded(seed+j,107)*.25,1);
-      crown.castShadow=true;crown.receiveShadow=true;tree.add(crown);
+function loadTexture(loader, name, color = false, repeatX = 2, repeatY = 1) {
+  return new Promise((resolve) => loader.load(ASSET_ROOT + 'low-poly-forest-tree-pack/textures/' + name, (texture) => {
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(repeatX, repeatY);
+    texture.anisotropy = 4;
+    if (color) texture.colorSpace = THREE.SRGBColorSpace;
+    resolve(texture);
+  }, undefined, (error) => { console.warn('Forest texture failed:', name, error); resolve(null); }));
+}
+function makeWindMaterial(material, strength) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uForestWindTime = { value: 0 };
+    material.userData.windUniform = shader.uniforms.uForestWindTime;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uForestWindTime;');
+    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nfloat forestWave = sin(uForestWindTime * 1.35 + position.y * 0.31 + position.x * 0.17);\ntransformed.x += forestWave * max(position.y, 0.0) * ' + strength.toFixed(4) + ';\ntransformed.z += cos(uForestWindTime * 0.92 + position.y * 0.23) * max(position.y, 0.0) * ' + (strength * 0.42).toFixed(4) + ';');
+  };
+  material.customProgramCacheKey = function(){ return 'forest-wind-' + strength; };
+  return material;
+}
+function taperedSegment(a,b,rA,rB,material,radial) {
+  const direction=new THREE.Vector3().subVectors(b,a), length=direction.length();
+  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(rB,rA,length,radial||7,1,false),material);
+  mesh.position.copy(a).add(b).multiplyScalar(0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction.normalize());
+  return mesh;
+}
+function appendBranch(group,points,radius,material) {
+  const curve=new THREE.CatmullRomCurve3(points),steps=9;
+  let prev=curve.getPoint(0),prevR=radius;
+  for(let i=1;i<=steps;i++){
+    const t=i/steps,point=curve.getPoint(t),r=radius*Math.pow(1-t,.82)+radius*.045;
+    const mesh=taperedSegment(prev,point,prevR,r,material,7);
+    mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
+    prev=point;prevR=r;
+  }
+}
+function mergeMeshes(meshes) {
+  const p=[],n=[],uv=[],idx=[];let offset=0;
+  meshes.forEach(mesh=>{
+    mesh.updateMatrix();const g=mesh.geometry.clone();g.applyMatrix4(mesh.matrix);
+    const pa=g.getAttribute('position'),na=g.getAttribute('normal'),ua=g.getAttribute('uv');
+    for(let i=0;i<pa.count;i++){
+      p.push(pa.getX(i),pa.getY(i),pa.getZ(i));
+      if(na)n.push(na.getX(i),na.getY(i),na.getZ(i));
+      if(ua)uv.push(ua.getX(i),ua.getY(i));
     }
-  } else {
-    for(let j=0;j<3;j++){
-      const cone=new THREE.Mesh(new THREE.ConeGeometry(crownRadius*(1-j*.25),height*.43,7),leaves[(seed+j)%leaves.length]);
-      cone.position.y=canopyBase+j*height*.16;
-      cone.castShadow=true;cone.receiveShadow=true;tree.add(cone);
+    if(g.index){for(let i=0;i<g.index.count;i++)idx.push(g.index.getX(i)+offset);}
+    else{for(let i=0;i<pa.count;i++)idx.push(i+offset);}
+    offset+=pa.count;g.dispose();
+  });
+  const out=new THREE.BufferGeometry();
+  out.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  if(n.length)out.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));
+  if(uv.length)out.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  out.setIndex(idx);out.computeBoundingSphere();return out;
+}
+function createTreeVariant(v,materials) {
+  const height=[8.2,10.4,9.3,12.2,15.5][v],width=[3.2,4.0,5.0,3.8,6.2][v],base=[.34,.43,.48,.52,.78][v];
+  const trunk=[],branches=[],leaves=[];
+  const trunkCurve=[new THREE.Vector3(0,0,0),new THREE.Vector3(.06,height*.24,-.035),new THREE.Vector3(-.1,height*.53,.07),new THREE.Vector3(.12,height*.78,.04),new THREE.Vector3(.08,height,.12)];
+  const tg=new THREE.Group();appendBranch(tg,trunkCurve,base,materials.trunk);trunk.push(...tg.children);
+  const bg=new THREE.Group();
+  for(let r=0;r<5;r++){
+    const angle=r/5*Math.PI*2+v*.37;
+    const tip=new THREE.Vector3(Math.cos(angle)*base*3,.05,Math.sin(angle)*base*3);
+    const root=new THREE.Vector3(Math.cos(angle)*base*1.2,base*.8,Math.sin(angle)*base*1.2);
+    bg.add(taperedSegment(tip,root,base*.1,base*.48,materials.trunk,7));
+  }
+  const anchors=[];
+  const primary=4+(v%2);
+  for(let p=0;p<primary;p++){
+    const angle=p/primary*Math.PI*2+v*.61;
+    const y=height*(.42+(p%3)*.105),reach=width*(.72+((p+v)%3)*.13);
+    const start=new THREE.Vector3(Math.sin(p*.8)*.1,y,Math.cos(p*.7)*.1);
+    const mid=new THREE.Vector3(Math.cos(angle)*reach*.52,y+height*.13,Math.sin(angle)*reach*.52);
+    const end=new THREE.Vector3(Math.cos(angle)*reach,y+height*(.19+(p%2)*.055),Math.sin(angle)*reach);
+    appendBranch(bg,[start,mid,end],base*(.4-(p%2)*.045),materials.branchA);anchors.push(end);
+    for(let q=0;q<2;q++){
+      const fork=mid.clone().lerp(end,.38+q*.27),side=angle+(q===0?-.72:.72);
+      const forkEnd=fork.clone().add(new THREE.Vector3(Math.cos(side)*reach*.34,height*.1,Math.sin(side)*reach*.34));
+      appendBranch(bg,[fork,fork.clone().lerp(forkEnd,.5).add(new THREE.Vector3(0,height*.035,0)),forkEnd],base*.19,q?materials.branchB:materials.branchA);
+      anchors.push(forkEnd);
     }
   }
-  tree.userData.forestHeight=height;
-  return tree;
-}
-function sampleForestSites(dawn) {
-  // Several overlapping groves create a continuous forest mass, not evenly
-  // scattered decorative trees across the entire island.
-  const groves=[[-164,-245,38,34],[-112,-292,42,38],[-48,-316,45,34],[28,-300,48,40],[104,-275,42,38],[166,-232,34,32],[-8,-224,34,26]];
-  const sites=[];
-  let index=0;
-  groves.forEach(([cx,cz,rx,rz],grove)=>{
-    const target=grove===3?32:grove===1||grove===4?27:22;
-    let added=0;
-    for(let attempt=0;attempt<target*18&&added<target;attempt++,index++){
-      const angle=seeded(index,131)*Math.PI*2;
-      const radius=Math.sqrt(seeded(index,137));
-      const x=cx+Math.cos(angle)*rx*radius;
-      const z=cz+Math.sin(angle)*rz*radius;
-      if(!dawn?.polygon?.length||!pointInPolygon(x,z,dawn.polygon)||!isVegetationClearance(x,z))continue;
-      sites.push({x,z,scale:.78+seeded(index,139)*.62,yaw:seeded(index,149)*Math.PI*2});
-      added++;
+  const lg=new THREE.Group();
+  anchors.forEach((anchor,i)=>{
+    const count=3+(i%3);
+    for(let j=0;j<count;j++){
+      const angle=j/count*Math.PI*2+i*1.73;
+      const card=new THREE.Mesh(new THREE.PlaneGeometry(1.35+(j%2)*.42,.78+(i%2)*.28),materials.leaves);
+      card.position.copy(anchor).add(new THREE.Vector3(Math.cos(angle)*.52,(j%2)*.18,Math.sin(angle)*.52));
+      card.rotation.set(j%2?-.32:.28,angle,j%2?.18:-.18);
+      card.scale.setScalar(.78+((i+j)%4)*.12);lg.add(card);
     }
   });
+  return {trunk:mergeMeshes(trunk),branches:mergeMeshes(bg.children),leaves:mergeMeshes(lg.children)};
+}
+function pointInPolygon(x,z,polygon) {
+  let inside=false;
+  for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){
+    const [xi,zi]=polygon[i],[xj,zj]=polygon[j];
+    if(((zi>z)!==(zj>z))&&x<(xj-xi)*(z-zi)/((zj-zi)||1e-6)+xi)inside=!inside;
+  }
+  return inside;
+}
+function isVegetationClearance(x,z) {
+  if(Math.hypot(x,z)<62)return false;
+  if(x>82&&x<183&&z>-220&&z<-88)return false;
+  if(x<-180&&x<-95&&z>-145&&z<-60)return false;
+  if(Math.abs(x)<9&&z>-390&&z<-300)return false;
+  if(Math.abs(x+12)<8&&z>-210&&z<-70)return false;
+  return true;
+}
+function sampleForestSites(dawn) {
+  const polygon=dawn?.polygon||[],sites=[];let index=0;
+  const groves=[[-164,-245,38,34,30],[-112,-292,42,38,34],[-48,-316,45,34,34],[28,-300,48,40,38],[104,-275,42,38,34],[166,-232,34,32,26],[-8,-224,34,26,26],[-184,-72,23,26,9],[190,-50,22,28,9],[-135,18,25,20,8],[142,20,25,22,8]];
+  groves.forEach(([cx,cz,rx,rz,target])=>{
+    let added=0;
+    for(let attempt=0;attempt<target*24&&added<target;attempt++,index++){
+      const angle=seeded(index,131)*Math.PI*2,radius=Math.sqrt(seeded(index,137));
+      const x=cx+Math.cos(angle)*rx*radius,z=cz+Math.sin(angle)*rz*radius;
+      if(!pointInPolygon(x,z,polygon)||!isVegetationClearance(x,z))continue;
+      sites.push({x,z,scale:seeded(index,139),yaw:seeded(index,149)*Math.PI*2,variant:Math.floor(seeded(index,157)*5)});added++;
+    }
+  });
+  for(let i=0;i<1800&&sites.length<235;i++){
+    const x=-222+seeded(i,163)*444,z=-382+seeded(i,167)*430;
+    if(!pointInPolygon(x,z,polygon)||!isVegetationClearance(x,z)||seeded(i,173)>.16)continue;
+    sites.push({x,z,scale:seeded(i,179),yaw:seeded(i,181)*Math.PI*2,variant:Math.floor(seeded(i,191)*5)});
+  }
   return sites;
+}
+async function buildForest(world,dawn) {
+  const loader=new THREE.TextureLoader();
+  const maps=await Promise.all([
+    loadTexture(loader,'Tree_Trunk_01_baseColor.png',true,2,1),
+    loadTexture(loader,'Tree_Trunk_01_normal.png',false,2,1),
+    loadTexture(loader,'Tree_Trunk_01_metallicRoughness.png',false,2,1),
+    loadTexture(loader,'Tree_Branches_01_baseColor.png',true,2,1),
+    loadTexture(loader,'Tree_Branches_01_normal.png',false,2,1),
+    loadTexture(loader,'Tree_Branches_02_baseColor.png',true,2,1),
+    loadTexture(loader,'Tree_Branches_02_normal.png',false,2,1),
+    loadTexture(loader,'Background_Tree_Atlas_baseColor.png',true,1,1)
+  ]);
+  const trunkMat=makeWindMaterial(new THREE.MeshStandardMaterial({map:maps[0],normalMap:maps[1],roughnessMap:maps[2],roughness:.92,metalness:0}),.0011);
+  const branchA=makeWindMaterial(new THREE.MeshStandardMaterial({map:maps[3],normalMap:maps[4],roughness:.94,metalness:0}),.002);
+  const branchB=makeWindMaterial(new THREE.MeshStandardMaterial({map:maps[5]||maps[3],normalMap:maps[6]||maps[4],roughness:.94,metalness:0}),.0021);
+  const leafMat=makeWindMaterial(new THREE.MeshStandardMaterial({map:maps[7]||maps[3],alphaTest:.38,transparent:true,side:THREE.DoubleSide,roughness:.96,metalness:0,depthWrite:true}),.0048);
+  const batches=[];
+  for(let v=0;v<5;v++){
+    const g=createTreeVariant(v,{trunk:trunkMat,branchA,branchB,leaves:leafMat});
+    batches.push({
+      trunk:new THREE.InstancedMesh(g.trunk,trunkMat,260),
+      branches:new THREE.InstancedMesh(g.branches,branchA,260),
+      leaves:new THREE.InstancedMesh(g.leaves,leafMat,260),
+      count:0
+    });
+    g.trunk.dispose();g.branches.dispose();g.leaves.dispose();
+  }
+  const dummy=new THREE.Object3D(),sites=sampleForestSites(dawn);
+  sites.forEach((site,index)=>{
+    const batch=batches[site.variant];if(batch.count>=260)return;
+    const pos=new THREE.Vector3(site.x,0,site.z),ground=world.getGroundHeightAt(pos,dawn)??dawn.groundY??2;
+    let scale;
+    if(index%97===0)scale=3.5+site.scale*2;
+    else if(index%31===0)scale=1.8+site.scale*.7;
+    else if(index%9===0)scale=.45+site.scale*.30;
+    else scale=1+site.scale*.4;
+    dummy.position.set(site.x,ground,site.z);
+    dummy.rotation.set(0,site.yaw,0);
+    dummy.scale.setScalar(scale);dummy.updateMatrix();
+    [batch.trunk,batch.branches,batch.leaves].forEach(mesh=>mesh.setMatrixAt(batch.count,dummy.matrix));
+    batch.count++;
+  });
+  batches.forEach(batch=>{
+    [batch.trunk,batch.branches,batch.leaves].forEach(mesh=>{
+      mesh.count=batch.count;mesh.instanceMatrix.needsUpdate=true;
+      mesh.castShadow=true;mesh.receiveShadow=true;world.scene.add(mesh);
+    });
+  });
+  world.forestWindMaterials=[trunkMat,branchA,branchB,leafMat];
+  world.forestTreeCount=sites.length;
+  return sites.length;
 }
 
 export async function loadEnvironmentAssets(world) {
@@ -185,33 +310,9 @@ export async function loadEnvironmentAssets(world) {
     });
   } else console.warn('Optional rock model could not load.',rockResult.reason);
 
-  // Use procedural Y-up trees for the main forest. The imported pack's
-  // internal mesh axes are inconsistent, so rotating its roots alone cannot
-  // guarantee upright trunks. Keep the GLTF loaded for future asset review.
-  if (forestResult.status === 'fulfilled') {
-    const sites=sampleForestSites(dawn);
-    sites.forEach((site,index)=>{
-      const tree=createUprightTree(index+1);
-      const size=site.scale*(index%23===0?1.55:index%7===0?1.22:1);
-      tree.scale.setScalar(size);
-      tree.rotation.y=site.yaw;
-      const groundY=world.getGroundHeightAt?.(new THREE.Vector3(site.x,0,site.z),dawn)??anchorY;
-      tree.position.set(site.x,groundY,site.z);
-      world.scene.add(tree);
-      report.trees++;
-    });
-  } else {
-    // Procedural fallback still creates the forest if the optional pack fails.
-    sampleForestSites(dawn).forEach((site,index)=>{
-      const tree=createUprightTree(index+1);
-      tree.scale.setScalar(site.scale);
-      tree.rotation.y=site.yaw;
-      const groundY=world.getGroundHeightAt?.(new THREE.Vector3(site.x,0,site.z),dawn)??anchorY;
-      tree.position.set(site.x,groundY,site.z);
-      world.scene.add(tree);
-      report.trees++;
-    });
-  }
+  // Instanced, branched trees with PBR bark and alpha-cutout leaf cards.
+  if (dawn) report.trees = await buildForest(world, dawn);
+
 
   // One animated crest mesh adds a readable breaking-wave accent offshore.
   // The base ocean remains the primary water surface and continues its existing
