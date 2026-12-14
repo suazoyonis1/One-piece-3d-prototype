@@ -1469,7 +1469,7 @@ for (const endZ of [-depth / 2 - 0.12, depth / 2 + 0.12]) {
     return best;
   }
 
-  getShoreGroundAt(pos, maxWadeDistance = 8) {
+  getShoreGroundAt(pos, maxWadeDistance = 24) {
     if (!pos) return null;
 
     // Foosha's pier is a walkable continuation of the beach.
@@ -1496,9 +1496,10 @@ for (const endZ of [-depth / 2 - 0.12, depth / 2 + 0.12]) {
       // getIslandAt() already handles actual land; this is only the shallow-water apron.
       if (edgeDistance >= 0 && edgeDistance <= maxWadeDistance && (!best || edgeDistance < best.distance)) {
         const blend = edgeDistance / maxWadeDistance;
+        const shoreBase = island.id === 'dawn-mainland' ? 0.28 : (island.groundY ?? 0.2);
         best = {
           distance: edgeDistance,
-          height: THREE.MathUtils.lerp(island.groundY ?? 0.2, 0.15, blend)
+          height: THREE.MathUtils.lerp(shoreBase, 0.12, blend)
         };
       }
     }
