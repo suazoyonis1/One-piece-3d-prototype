@@ -248,12 +248,20 @@ async function buildForest(world,dawn) {
     dummy.position.set(site.x,ground,site.z);
     dummy.rotation.set(0,site.yaw,0);
     dummy.scale.setScalar(scale);dummy.updateMatrix();
-    [batch.trunk,batch.branches,batch.leaves].forEach(mesh=>mesh.setMatrixAt(batch.count,dummy.matrix));
+    [batch.trunk,batch.branches,batch.leaves].forEach(mesh=>{
+      mesh.setMatrixAt(batch.count,dummy.matrix);
+      const hue=0.27+(seeded(index,211)-0.5)*0.035;
+      const saturation=0.22+seeded(index,223)*0.08;
+      const lightness=0.34+seeded(index,227)*0.12;
+      const tint=new THREE.Color().setHSL(hue,saturation,lightness);
+      if(mesh===batch.trunk)tint.setHSL(0.075+seeded(index,229)*0.025,0.24,0.30+seeded(index,233)*0.10);
+      mesh.setColorAt(batch.count,tint);
+    });
     batch.count++;
   });
   batches.forEach(batch=>{
     [batch.trunk,batch.branches,batch.leaves].forEach(mesh=>{
-      mesh.count=batch.count;mesh.instanceMatrix.needsUpdate=true;
+      mesh.count=batch.count;mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
       mesh.castShadow=true;mesh.receiveShadow=true;world.scene.add(mesh);
     });
   });
