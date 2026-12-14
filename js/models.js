@@ -1,6 +1,5 @@
 
 import * as THREE from 'three';
-import { GLTFLoader } from './GLTFLoader.js';
 import { mergeGeometries } from './BufferGeometryUtils.js';
 
 // ========================================
@@ -316,6 +315,10 @@ function createProceduralCharacter(type = 'pirate') {
     const moving=state==='walk'||state==='run';
     const stride=state==='run'?10.5:7.2;
     const swing=moving?Math.sin(time*stride)*Math.min(1,speed):0;
+    // Reset transient pose offsets before applying the current animation state.
+    rootBody.rotation.x = 0;
+    arms[0].shoulder.rotation.z = 0;
+    arms[1].shoulder.rotation.z = 0;
     legs[0].rotation.x=swing*.78; legs[1].rotation.x=-swing*.78;
     arms[0].shoulder.rotation.x=-swing*.62; arms[1].shoulder.rotation.x=swing*.62;
     arms[0].elbow.rotation.x=moving?-.12:Math.sin(time*1.4)*.025;
