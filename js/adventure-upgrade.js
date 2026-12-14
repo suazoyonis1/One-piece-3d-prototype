@@ -7,7 +7,7 @@ export function installAdventureUpgrade(game) {
   const touch = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 760;
   const state = {
     yaw: player.camYaw ?? Math.PI, pitch: player.camPitch ?? 0.32,
-    distance: touch ? 9.0 : 8.8, firstPerson: false,
+    distance: touch ? 10.2 : 9.8, firstPerson: false,
     dragging: false, pointerId: null, lastX: 0, lastY: 0,
     lastPlayerYaw: player.mesh.rotation.y, audio: null, muted: false,
     footstepTimer: 0,
@@ -272,7 +272,7 @@ export function installAdventureUpgrade(game) {
     const distance = state.firstPerson ? 0.18 : state.distance;
     const height = state.firstPerson ? 2.75 : (touch ? 2.65 : 2.35);
     const anchorY = game.isSailing && game.ship?.mesh
-      ? game.ship.mesh.position.y + 2.65
+      ? (game.ship.baseY ?? 0) + 2.65
       : player.mesh.position.y + height;
     target.set(player.mesh.position.x, anchorY, player.mesh.position.z);
     const followAlpha = 1 - Math.exp(-8.5 * Math.max(0.001, dt));
