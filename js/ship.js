@@ -18,20 +18,19 @@ function distanceToSegment(x, z, ax, az, bx, bz) {
   return Math.hypot(x - (ax + dx * t), z - (az + dz * t));
 }
 
-function blockedByShoreline(position, island, clearance = 4.2) {
-  // Keep the Foosha pier corridor open so the ship can reach the dock.
-  if (Math.abs(position.x - 5) < 7.2 && position.z > 20 && position.z < 64) return false;
+function signedShoreDistance(position, island) {
+  // Keep the Foosha pier corridor open across both overlapping island shapes.
+  if (Math.abs(position.x - 5) < 7.2 && position.z > 20 && position.z < 64) return Infinity;
   if (island.polygon?.length) {
     const polygon = island.polygon;
-    if (pointInPolygon(position.x, position.z, polygon)) return true;
     let edgeDistance = Infinity;
     for (let i = 0; i < polygon.length; i++) {
       const a = polygon[i], b = polygon[(i + 1) % polygon.length];
       edgeDistance = Math.min(edgeDistance, distanceToSegment(position.x, position.z, a[0], a[1], b[0], b[1]));
     }
-    return edgeDistance < clearance;
+    return pointInPolygon(position.x, position.z, polygon) ? -edgeDistance : edgeDistance;
   }
-  return Math.hypot(position.x - island.center.x, position.z - island.center.z) < island.radius + clearance;
+  return Math.hypot(position.x - island.center.x, position.z - island.center.z) - island.radius;
 }
 
 export class PirateShip {
@@ -106,12 +105,19 @@ export class PirateShip {
     const proposed = start.clone().addScaledVector(forward, travel);
     let blocked = false;
     if (world?.islands?.length && Math.abs(travel) > 0.001) {
-      const alreadyAground = world.islands.some(island => blockedByShoreline(start, island, 0.8));
-      if (!alreadyAground) {
-        const samples = Math.max(1, Math.ceil(Math.abs(travel) / 1.5));
-        for (let i = 1; i <= samples && !blocked; i++) {
-          const sample = start.clone().lerp(proposed, i / samples);
-          blocked = world.islands.some(island => blockedByShoreline(sample, island, 4.2));
+      const samples = Math.max(1, Math.ceil(Math.abs(travel) / 1.5));
+      for (const island of world.islands) {
+        const startDistance = signedShoreDistance(start, island);
+        const endDistance = signedShoreDistance(proposed, island);
+        if (startDistance < 4.2) {
+          // If a saved ship is already aground, allow it to move outward only.
+          if (endDistance <= startDistance + 0.02) { blocked = true; break; }
+        } else {
+          for (let i = 1; i <= samples; i++) {
+            const sample = start.clone().lerp(proposed, i / samples);
+            if (signedShoreDistance(sample, island) < 4.2) { blocked = true; break; }
+          }
+          if (blocked) break;
         }
       }
     }
