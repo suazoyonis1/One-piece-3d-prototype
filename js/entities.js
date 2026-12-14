@@ -22,6 +22,12 @@ export class NPC {
     this.gestureState = 'idle';
   }
 
+  syncGround(world) {
+    const island = world?.getIslandAt?.(this.mesh.position);
+    const ground = world?.getGroundHeightAt?.(this.mesh.position, island);
+    if (Number.isFinite(ground)) this.mesh.position.y = ground;
+  }
+
   update(dt, playerPosition, followIndex = 0, world = null) {
     this.clock += dt;
     if (this.recruited && playerPosition) {
@@ -37,6 +43,7 @@ export class NPC {
         this.mesh.position.z += dz / distance * step;
         this.mesh.rotation.y = Math.atan2(dx, dz);
       }
+      this.syncGround(world);
       world?.resolvePlayerCollision?.(this.mesh.position,.42);
       this.mesh.userData.animate?.(this.clock, distance > 2 ? 0.62 : 0, distance > 2 ? 'walk' : 'idle');
       return;
@@ -79,6 +86,7 @@ export class NPC {
       }
       this.mesh.rotation.y += (this.homeFacing + this.idleTurn - this.mesh.rotation.y) * Math.min(1, dt * 1.6);
     }
+    this.syncGround(world);
     world?.resolvePlayerCollision?.(this.mesh.position,.42);
     const ambientPose = this.ambient && !moving && !this.recruited ? this.gestureState : 'idle';
     this.mesh.userData.animate?.(this.clock, moving ? 0.48 : 0, moving ? 'walk' : ambientPose);
@@ -178,6 +186,9 @@ export class Enemy {
       this.state = distance < leashRange ? 'chase' : 'return';
     }
 
+    const island = world?.getIslandAt?.(position);
+    const ground = world?.getGroundHeightAt?.(position, island);
+    if (Number.isFinite(ground)) position.y = ground;
     world?.resolvePlayerCollision?.(position,.46);
     const moving = this.state === 'patrol' || this.state === 'return' || this.state === 'chase';
     const animState = this.state === 'windup' ? 'pistol' : moving ? 'walk' : 'idle';
