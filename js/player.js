@@ -450,17 +450,29 @@ export class PlayerController {
 
     const island = world.getIslandAt(this.mesh.position);
 
-    // Prevent walking or falling off an island into the ocean.
+    // Allow the player to walk down the Foosha pier and wade through a shallow
+    // shoreline apron. Beyond that safe depth, retain the last valid ground point.
     if (!island) {
+      const shoreY = world.getShoreGroundAt?.(this.mesh.position);
+      if (Number.isFinite(shoreY)) {
+        if (this.mesh.position.y <= shoreY) {
+          this.mesh.position.y = shoreY;
+          this.velocity.y = 0;
+          this.isGrounded = true;
+          this.lastSafePosition.copy(this.mesh.position);
+        } else {
+          this.isGrounded = false;
+        }
+        return;
+      }
+
       this.mesh.position.x = this.lastSafePosition.x;
       this.mesh.position.z = this.lastSafePosition.z;
-
       if (this.mesh.position.y < this.lastSafePosition.y) {
         this.mesh.position.y = this.lastSafePosition.y;
         this.velocity.y = 0;
         this.isGrounded = true;
       }
-
       return;
     }
 
