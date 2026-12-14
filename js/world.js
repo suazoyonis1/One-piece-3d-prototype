@@ -1433,6 +1433,42 @@ for (const endZ of [-depth / 2 - 0.12, depth / 2 + 0.12]) {
     return null;
   }
 
+  getShoreGroundAt(pos, maxWadeDistance = 8) {
+    if (!pos) return null;
+
+    // Foosha's pier is a walkable continuation of the beach.
+    if (Math.abs(pos.x - 5) <= 5.0 && pos.z >= 21.5 && pos.z <= 58.5) return 2.75;
+
+    let best = null;
+    for (const island of this.islands || []) {
+      let edgeDistance = Infinity;
+      if (island.polygon?.length) {
+        const polygon = island.polygon;
+        for (let i = 0; i < polygon.length; i++) {
+          const a = polygon[i], b = polygon[(i + 1) % polygon.length];
+          const dx = b[0] - a[0], dz = b[1] - a[1];
+          const lengthSq = dx * dx + dz * dz;
+          const t = lengthSq
+            ? THREE.MathUtils.clamp(((pos.x - a[0]) * dx + (pos.z - a[1]) * dz) / lengthSq, 0, 1)
+            : 0;
+          edgeDistance = Math.min(edgeDistance, Math.hypot(pos.x - (a[0] + dx * t), pos.z - (a[1] + dz * t)));
+        }
+      } else {
+        edgeDistance = Math.hypot(pos.x - island.center.x, pos.z - island.center.z) - island.radius;
+      }
+
+      // getIslandAt() already handles actual land; this is only the shallow-water apron.
+      if (edgeDistance >= 0 && edgeDistance <= maxWadeDistance && (!best || edgeDistance < best.distance)) {
+        const blend = edgeDistance / maxWadeDistance;
+        best = {
+          distance: edgeDistance,
+          height: THREE.MathUtils.lerp(island.groundY ?? 0.2, 0.15, blend)
+        };
+      }
+    }
+    return best ? best.height : null;
+  }
+
   update(dt,camera=null) {
     if (!this.oceanMesh || !this.oceanMesh.geometry) {
       return;
