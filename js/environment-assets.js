@@ -254,7 +254,7 @@ async function buildForest(world,dawn) {
       const saturation=0.22+seeded(index,223)*0.08;
       const lightness=0.34+seeded(index,227)*0.12;
       const tint=new THREE.Color().setHSL(hue,saturation,lightness);
-      if(mesh===batch.trunk)tint.setHSL(0.075+seeded(index,229)*0.025,0.24,0.30+seeded(index,233)*0.10);
+      if(mesh===batch.trunk||mesh===batch.branches)tint.setHSL(0.075+seeded(index,229)*0.025,0.24,0.30+seeded(index,233)*0.10);
       mesh.setColorAt(batch.count,tint);
     });
     batch.count++;
