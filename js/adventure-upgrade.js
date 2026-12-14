@@ -241,15 +241,12 @@ export function installAdventureUpgrade(game) {
     collisionMeshes.push(object);
   });
 
-  function applyTouchInput() {
-    if (!state.stick.active) state.touchKeys = { KeyW: false, KeyS: false, KeyA: false, KeyD: false };
-    else {
-      state.touchKeys.KeyW = state.stick.y < -0.18;
-      state.touchKeys.KeyS = state.stick.y > 0.28;
-      state.touchKeys.KeyA = state.stick.x < -0.2;
-      state.touchKeys.KeyD = state.stick.x > 0.2;
+  function getInput(physicalKeys = {}) {
+    const merged = { ...physicalKeys };
+    for (const key of ['KeyW', 'KeyS', 'KeyA', 'KeyD']) {
+      merged[key] = !!(physicalKeys[key] || state.touchKeys[key]);
     }
-    for (const key of ['KeyW', 'KeyS', 'KeyA', 'KeyD']) game.keys[key] = !!(game.keys[key] || state.touchKeys[key]);
+    return merged;
   }
 
   function updateCamera(dt) {
@@ -291,5 +288,5 @@ export function installAdventureUpgrade(game) {
     } else state.footstepTimer = 0;
   }
 
-  return { applyTouchInput, updateCamera, postUpdate, toggleCamera, playAction };
+  return { getInput, updateCamera, postUpdate, toggleCamera, playAction };
 }
