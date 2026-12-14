@@ -57,7 +57,7 @@ class OnePieceGame {
 
       // Camera
       this.camera = new THREE.PerspectiveCamera(
-        this.isMobileDevice ? 66 : 62,
+        this.isMobileDevice ? 70 : 65,
         window.innerWidth / window.innerHeight,
         0.1,
         1200
@@ -516,7 +516,7 @@ class OnePieceGame {
         this.isSailing = false;
         this.ship.isControlled = false;
         this.player.mesh.position.copy(landing.position);
-        this.player.mesh.position.y = landing.island.groundY ?? 0.2;
+        this.player.mesh.position.y = this.world.getGroundHeightAt?.(landing.position, landing.island) ?? landing.island.groundY ?? 0.2;
         this.player.lastSafePosition.copy(this.player.mesh.position);
         this.player.velocity?.set(0, 0, 0);
         this.player.isGrounded = true;
