@@ -546,8 +546,9 @@ export class World {
       roughness: 0.91
     });
 
+    const islandTopRadius = id === 'foosha' ? radius - 9 : radius;
     const island = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius, radius + 7, groundY * 2, 96, 2),
+      new THREE.CylinderGeometry(islandTopRadius, radius + 7, groundY * 2, 96, 2),
       material
     );
 
