@@ -63,3 +63,4 @@ The existing character, quests, enemies, ship, island and minimap code remain th
 - Treasure caches now use the same island ground-height query as the player and NPCs, including the raised Mount Colubo terrain.
 - Procedural character animation resets temporary attack/gesture offsets each frame so idle and locomotion poses do not inherit stale arm or torso rotations.
 - The shoreline apron now supports up to 24 units of gradual shallow-water movement; Dawn mainland transitions begin at the same low beach datum as the displaced terrain, avoiding a sudden height step at the coast.
+- Foosha Village now has a contoured radial terrain surface too: the village streets remain level while the outer island transitions into a sandy shoreline and low grassy hills. Foliage, rocks, tufts, bushes and flowers on the island are positioned using that same ground-height function.
