@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { buildDawnIsland } from './dawn-island.js';
 import { createCharacterMesh } from './models.js';
-import { loadEnvironmentAssets } from './environment-assets.js?v=22';
+import { loadEnvironmentAssets } from './environment-assets.js?v=23';
 
 // Procedural ground textures
 function createGroundTexture(baseColor, details, repeat = 8) {
@@ -1521,6 +1521,9 @@ for (const endZ of [-depth / 2 - 0.12, depth / 2 + 0.12]) {
 
     this.waterTime += dt;
     this.environmentMixers?.forEach((mixer) => mixer.update(dt));
+    this.forestWindMaterials?.forEach((material) => {
+      if (material.userData.windUniform) material.userData.windUniform.value = this.waterTime;
+    });
     this.doorObjects?.forEach(door=>{const target=door.open?door.angle:door.baseRotation;const delta=target-door.hinge.rotation.y;door.hinge.rotation.y+=delta*Math.min(1,dt*9);});
 
     // A gentle 4-minute day/night cycle with a readable dusk and dawn.

@@ -94,3 +94,13 @@ The existing character, quests, enemies, ship, island and minimap code remain th
 - Every instance is snapped to the Dawn island ground-height function while preserving the fitted model's bottom-pivot offset.
 - Environment module cache key bumped to V21 for GitHub Pages.
 - Validation is source-level only; visual checks on phone/desktop and GPU performance remain to be completed.
+
+
+## V15 — realistic instanced forest
+- Replaced the temporary cone / rounded-canopy tree generator with five Y-up tree variants built from tapered trunk segments, buttress roots, primary limbs, secondary forks, and separate alpha-cutout foliage cards.
+- Uses the existing forest pack's trunk base-color, normal, and metallic-roughness maps; both branch base-color maps and normal maps; and the tree atlas as the foliage-card texture.
+- Trees are placed in dense Colubo foothill groves with lighter island-wide scatter. Towns, the main Foosha opening, Goa, the Gray Terminal edge, and the dock approach retain clearance zones.
+- Includes sapling, medium, mature, and rare colossal scale classes; random yaw only; terrain-height placement; subtle per-instance tint variation; and vertex-shader wind sway.
+- Uses five variants with instanced trunk, branch, and foliage batches (15 forest draw batches rather than hundreds of separate mesh draw calls).
+- Browser cache keys updated to V23.
+- Validation status: source and asset-path review only. GitHub Pages browser console, visual appearance, and mobile FPS have not yet been tested.
