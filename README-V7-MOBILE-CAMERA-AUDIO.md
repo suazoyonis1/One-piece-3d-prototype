@@ -74,3 +74,12 @@ The existing character, quests, enemies, ship, island and minimap code remain th
 - Existing GLTF material maps remain loaded through GLTFLoader, including the forest pack's base-color, normal and metallic/roughness textures. Imported tree meshes now cast desktop shadows and receive terrain shading.
 - Mobile and desktop controls, quests, island layout and GitHub Pages relative asset paths are unchanged.
 - Validation performed: source-level checks only. Live WebGL screenshots, mobile GPU performance and tree-pack visual quality still require browser testing.
+
+
+## V12 isolated environment asset placement
+- Extracts individual `Background_Tree_Atlas` objects from the forest GLTF instead of cloning the full pack root.
+- Extracts the single `Grass_Reeds_LOD0` plant group (reeds + base meshes) and places individual clumps.
+- Extracts individual named rock objects instead of cloning the complete rock pack scene.
+- Places varied-size tree and plant instances in the Dawn mainland forest zone, leaving selected clearings and grounding instances with `getGroundHeightAt`.
+- Stops loading the forest-mountain-landscape GLTF as one object; inspection showed a huge pre-composed scene with hundreds of duplicated nodes, not a clean single mountain asset.
+- All asset URLs remain relative to `./assets/external/`. Validation is source-level only; live browser/GPU testing remains necessary.
