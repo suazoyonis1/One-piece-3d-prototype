@@ -112,6 +112,14 @@ export function buildDawnIsland(scene, world) {
   outline.bezierCurveTo(225,215,245,130,235,50);
   outline.bezierCurveTo(230,-40,215,-115,165,-140);
   outline.bezierCurveTo(90,-135,-80,-135,-190,-130);
+
+  // Foosha is a distinct starting island nested inside the Dawn mainland's
+  // broad map footprint. Cut a real opening so the mainland surface cannot
+  // cover Foosha's contoured beach and village terrain.
+  const fooshaCutout = new THREE.Path();
+  fooshaCutout.absarc(0, -75, 50, 0, Math.PI * 2, true);
+  outline.holes.push(fooshaCutout);
+
   const polygon = [[-190,55],[-230,-15],[-230,-245],[-150,-325],[0,-390],[155,-335],[235,-125],[165,65]];
   const terrainHeight = (x, z) => {
     if (!pointInPolygon(x, z, polygon)) return 0.18;
