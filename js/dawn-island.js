@@ -233,7 +233,8 @@ export function buildDawnIsland(scene, world) {
   }
   for (let i=0;i<26;i++) {
     const a=i*2.4, r=8+(i%6)*5;
-    addTree(scene,-132+Math.cos(a)*r,-105+Math.sin(a)*r,.55);
+    const x=-132+Math.cos(a)*r, z=-105+Math.sin(a)*r;
+    addTree(scene,x,z,.55,terrainHeight(x,z));
   }
   addLabel(scene,'GRAY TERMINAL',-130,-112,0xf0c58c);
 
@@ -241,7 +242,7 @@ export function buildDawnIsland(scene, world) {
   const wallMat = mat(0xd8c8a3);
   for (const [x,z,rot] of [[94,-140,0],[164,-140,0],[129,-177,Math.PI/2],[129,-103,Math.PI/2]]) {
     const wall = new THREE.Mesh(new THREE.BoxGeometry(3,10,38),wallMat);
-    wall.position.set(x,7,z); wall.rotation.y=rot; wall.castShadow=true; scene.add(wall);
+    wall.position.set(x,terrainHeight(x,z)+5,z); wall.rotation.y=rot; wall.castShadow=true; scene.add(wall);
   }
   addHouse(scene,116,-130,12,9,0xe6d5b3,0x9d8d79,terrainHeight(116,-130));
   addHouse(scene,145,-130,12,9,0xe0cba5,0x8b806f,terrainHeight(145,-130));
