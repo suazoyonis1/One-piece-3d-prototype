@@ -489,7 +489,7 @@ export class PlayerController {
       return;
     }
 
-    const floorY = island.groundY;
+    const floorY = world.getGroundHeightAt?.(this.mesh.position, island) ?? island.groundY;
 
     if (this.mesh.position.y <= floorY) {
       this.mesh.position.y = floorY;
