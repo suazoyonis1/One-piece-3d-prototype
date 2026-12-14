@@ -2,6 +2,37 @@
 import * as THREE from 'three';
 import { createGoingMerryMesh } from './models.js';
 
+function pointInPolygon(x, z, polygon) {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const [xi, zi] = polygon[i], [xj, zj] = polygon[j];
+    if (((zi > z) !== (zj > z)) && x < (xj - xi) * (z - zi) / ((zj - zi) || 1e-6) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+function distanceToSegment(x, z, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az;
+  const lengthSq = dx * dx + dz * dz;
+  const t = lengthSq ? THREE.MathUtils.clamp(((x - ax) * dx + (z - az) * dz) / lengthSq, 0, 1) : 0;
+  return Math.hypot(x - (ax + dx * t), z - (az + dz * t));
+}
+
+function signedShoreDistance(position, island) {
+  // Keep the Foosha pier corridor open across both overlapping island shapes.
+  if (Math.abs(position.x - 5) < 7.2 && position.z > 20 && position.z < 64) return Infinity;
+  if (island.polygon?.length) {
+    const polygon = island.polygon;
+    let edgeDistance = Infinity;
+    for (let i = 0; i < polygon.length; i++) {
+      const a = polygon[i], b = polygon[(i + 1) % polygon.length];
+      edgeDistance = Math.min(edgeDistance, distanceToSegment(position.x, position.z, a[0], a[1], b[0], b[1]));
+    }
+    return pointInPolygon(position.x, position.z, polygon) ? -edgeDistance : edgeDistance;
+  }
+  return Math.hypot(position.x - island.center.x, position.z - island.center.z) - island.radius;
+}
+
 export class PirateShip {
   constructor(scene) {
     this.mesh = createGoingMerryMesh();
@@ -69,7 +100,33 @@ export class PirateShip {
       Math.cos(this.mesh.rotation.y)
     );
 
-    this.mesh.position.addScaledVector(forward, this.speed * dt);
+    const travel = this.speed * dt;
+    const start = this.mesh.position.clone();
+    const proposed = start.clone().addScaledVector(forward, travel);
+    let blocked = false;
+    if (world?.islands?.length && Math.abs(travel) > 0.001) {
+      const samples = Math.max(1, Math.ceil(Math.abs(travel) / 1.5));
+      for (const island of world.islands) {
+        const startDistance = signedShoreDistance(start, island);
+        const endDistance = signedShoreDistance(proposed, island);
+        if (startDistance < 4.2) {
+          // If a saved ship is already aground, allow it to move outward only.
+          if (endDistance <= startDistance + 0.02) { blocked = true; break; }
+        } else {
+          for (let i = 1; i <= samples; i++) {
+            const sample = start.clone().lerp(proposed, i / samples);
+            if (signedShoreDistance(sample, island) < 4.2) { blocked = true; break; }
+          }
+          if (blocked) break;
+        }
+      }
+    }
+    if (blocked) {
+      this.speed = 0;
+      this.mesh.position.copy(start);
+    } else {
+      this.mesh.position.copy(proposed);
+    }
 
     // gentle movement on the water
     this.mesh.position.y =

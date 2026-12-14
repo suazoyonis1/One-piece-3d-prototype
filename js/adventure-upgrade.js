@@ -11,6 +11,7 @@ export function installAdventureUpgrade(game) {
     dragging: false, pointerId: null, lastX: 0, lastY: 0,
     lastPlayerYaw: player.mesh.rotation.y, audio: null, muted: false,
     footstepTimer: 0,
+    followTarget: new THREE.Vector3(), followReady: false,
     stick: { active: false, pointerId: null, centerX: 0, centerY: 0, x: 0, y: 0 }
   };
 
@@ -270,23 +271,30 @@ export function installAdventureUpgrade(game) {
     state.lastPlayerYaw = player.mesh.rotation.y;
     const distance = state.firstPerson ? 0.18 : state.distance;
     const height = state.firstPerson ? 2.75 : (touch ? 2.65 : 2.35);
-    target.set(player.mesh.position.x, player.mesh.position.y + height, player.mesh.position.z);
+    const anchorY = game.isSailing && game.ship?.mesh
+      ? game.ship.mesh.position.y + 2.65
+      : player.mesh.position.y + height;
+    target.set(player.mesh.position.x, anchorY, player.mesh.position.z);
+    const followAlpha = 1 - Math.exp(-8.5 * Math.max(0.001, dt));
+    if (!state.followReady) { state.followTarget.copy(target); state.followReady = true; }
+    else state.followTarget.lerp(target, followAlpha);
+    const follow = state.followTarget;
     const horizontal = Math.cos(state.pitch) * distance;
     desired.set(
-      target.x - Math.sin(state.yaw) * horizontal + (state.firstPerson ? 0 : 0.62),
-      target.y + Math.sin(state.pitch) * distance + (state.firstPerson ? 0 : (touch ? 0.62 : 0.5)),
-      target.z - Math.cos(state.yaw) * horizontal
+      follow.x - Math.sin(state.yaw) * horizontal + (state.firstPerson ? 0 : 0.62),
+      follow.y + Math.sin(state.pitch) * distance + (state.firstPerson ? 0 : (touch ? 0.62 : 0.5)),
+      follow.z - Math.cos(state.yaw) * horizontal
     );
     if (!state.firstPerson && collisionMeshes.length) {
-      direction.subVectors(desired, target).normalize();
-      raycaster.set(target, direction);
+      direction.subVectors(desired, follow).normalize();
+      raycaster.set(follow, direction);
       raycaster.far = distance + 0.2;
       const hits = raycaster.intersectObjects(collisionMeshes, false);
-      if (hits.length) desired.copy(target).addScaledVector(direction, Math.max(1.15, hits[0].distance - 0.35));
+      if (hits.length) desired.copy(follow).addScaledVector(direction, Math.max(1.15, hits[0].distance - 0.35));
     }
-    const smoothing = 1 - Math.exp(-10 * Math.max(0.001, dt));
+    const smoothing = 1 - Math.exp(-8.5 * Math.max(0.001, dt));
     camera.position.lerp(desired, smoothing);
-    camera.lookAt(target);
+    camera.lookAt(follow);
     player.camYaw = state.yaw;
     player.camPitch = state.pitch;
   }

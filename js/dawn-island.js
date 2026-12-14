@@ -65,9 +65,51 @@ export function buildDawnIsland(scene, world) {
   outline.bezierCurveTo(225,215,245,130,235,50);
   outline.bezierCurveTo(230,-40,215,-115,165,-140);
   outline.bezierCurveTo(90,-135,-80,-135,-190,-130);
-  const geo = new THREE.ShapeGeometry(outline, 48);
+  const geo = new THREE.ShapeGeometry(outline, 64);
   geo.rotateX(-Math.PI/2);
-  const land = new THREE.Mesh(geo, mat(0x568d45));
+
+  // The Dawn mainland previously used a single flat green material. Build a
+  // lightweight tiled turf/scrub texture so the broad play space has visible
+  // surface variation without downloading any additional files.
+  const terrainCanvas = document.createElement('canvas');
+  terrainCanvas.width = terrainCanvas.height = 512;
+  const terrainContext = terrainCanvas.getContext('2d');
+  const terrainGradient = terrainContext.createLinearGradient(0, 0, 512, 512);
+  terrainGradient.addColorStop(0, '#78965a');
+  terrainGradient.addColorStop(.52, '#66864e');
+  terrainGradient.addColorStop(1, '#8a9a61');
+  terrainContext.fillStyle = terrainGradient;
+  terrainContext.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 13500; i++) {
+    const x = Math.random() * 512, y = Math.random() * 512;
+    const light = Math.random() > .52;
+    terrainContext.fillStyle = light
+      ? `rgba(190,190,126,${.035 + Math.random() * .12})`
+      : `rgba(31,65,37,${.035 + Math.random() * .14})`;
+    terrainContext.fillRect(x, y, .5 + Math.random() * 3.2, .5 + Math.random() * 2.1);
+  }
+  for (let i = 0; i < 420; i++) {
+    const x = Math.random() * 512, y = Math.random() * 512;
+    terrainContext.strokeStyle = `rgba(204,210,145,${.04 + Math.random() * .08})`;
+    terrainContext.lineWidth = .5 + Math.random() * .8;
+    terrainContext.beginPath();
+    terrainContext.moveTo(x, y);
+    terrainContext.lineTo(x + 1 + Math.random() * 5, y - 1 - Math.random() * 3);
+    terrainContext.stroke();
+  }
+  const terrainMap = new THREE.CanvasTexture(terrainCanvas);
+  terrainMap.wrapS = terrainMap.wrapT = THREE.RepeatWrapping;
+  terrainMap.repeat.set(.045, .045);
+  terrainMap.colorSpace = THREE.SRGBColorSpace;
+  terrainMap.anisotropy = 8;
+  const terrainBump = terrainMap.clone();
+  terrainBump.colorSpace = THREE.NoColorSpace;
+  terrainBump.needsUpdate = true;
+  const landMaterial = new THREE.MeshStandardMaterial({
+    color: 0xffffff, map: terrainMap, bumpMap: terrainBump,
+    bumpScale: .11, roughness: .97, metalness: 0
+  });
+  const land = new THREE.Mesh(geo, landMaterial);
   land.position.set(0,1.95,-75);
   land.receiveShadow = true;
   scene.add(land);

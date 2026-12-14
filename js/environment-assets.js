@@ -57,6 +57,7 @@ export async function loadEnvironmentAssets(world) {
   const [grassResult, rockResult, forestResult, fishResult, waveResult, mayaWaveResult, mountainLandscapeResult, psxHousesResult] = jobs;
   const dawn = world.islands.find((island) => island.id === 'dawn-mainland');
   const anchor = dawn?.center || new THREE.Vector3(0, 0, -75);
+  const anchorY = dawn?.groundY ?? 2.0;
 
   if (grassResult.status === 'fulfilled') {
     const grass = prepareModel(grassResult.value.scene, { castShadow: false });
@@ -70,6 +71,7 @@ export async function loadEnvironmentAssets(world) {
     positions.forEach(([x, z], index) => {
       const patch = grass.clone(true);
       fitToHeight(patch, 3.6 + (index % 4) * 0.35);
+      patch.position.y += anchorY;
       patch.position.x += anchor.x + x;
       patch.position.z += anchor.z + z + 75;
       patch.rotation.y = (index * 2.399) % (Math.PI * 2);
@@ -91,6 +93,7 @@ export async function loadEnvironmentAssets(world) {
     placements.forEach(([x, z, factor], index) => {
       const rock = rockSource.clone(true);
       fitToHeight(rock, 4.4 * factor);
+      rock.position.y += anchorY;
       rock.position.x += anchor.x + x;
       rock.position.z += anchor.z + z + 75;
       rock.rotation.y = index * 1.71;
@@ -106,6 +109,7 @@ export async function loadEnvironmentAssets(world) {
     // grove as a landmark rather than cloning all 30 meshes across the map.
     const grove = prepareModel(forestResult.value.scene, { castShadow: false });
     fitToHeight(grove, 24);
+    grove.position.y += anchorY;
     grove.position.x += anchor.x - 154;
     grove.position.z += anchor.z - 178;
     grove.rotation.y = -0.28;
@@ -188,9 +192,11 @@ export async function loadEnvironmentAssets(world) {
     });
     // Sketchfab's exported scene already includes its source-axis conversion.
     fitToHeight(mountainLandscape, 82);
-    mountainLandscape.position.x += anchor.x + 245;
-    mountainLandscape.position.z += anchor.z + 115;
-    mountainLandscape.position.y -= 0.35;
+    // Place the scenic forest/mountain asset over the Mount Colubo uplands,
+    // inside the Dawn mainland outline instead of beyond its eastern shore.
+    mountainLandscape.position.x += anchor.x + 28;
+    mountainLandscape.position.z += anchor.z - 165;
+    mountainLandscape.position.y += anchorY - 0.35;
     mountainLandscape.traverse((object) => {
       if (!object.isMesh) return;
       object.castShadow = false;

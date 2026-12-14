@@ -470,31 +470,60 @@ class OnePieceGame {
     // Disembark from ship
     if (this.isSailing) {
       const islands = this.world.islands || [];
+      const shipPosition = this.ship.mesh.position;
+      let landing = null;
 
-      const island = islands.find(i => {
-        if (!i?.center || typeof i.radius !== 'number') {
-          return false;
-        }
-
-        const distance = Math.hypot(
-          this.ship.mesh.position.x - i.center.x,
-          this.ship.mesh.position.z - i.center.z
+      // The pier overlaps the larger Dawn mainland land polygon. Prefer its
+      // actual raised deck surface when the ship is beside the Foosha dock.
+      if (Math.abs(shipPosition.x - 5) < 12 && shipPosition.z > 15 && shipPosition.z < 68) {
+        const dockPosition = new THREE.Vector3(
+          THREE.MathUtils.clamp(shipPosition.x, 0.8, 9.2),
+          2.75,
+          THREE.MathUtils.clamp(shipPosition.z, 23, 57)
         );
+        landing = { island: { groundY: 2.75 }, position: dockPosition, distance: shipPosition.distanceTo(dockPosition) };
+      }
 
-        return distance <= i.radius + 28;
-      });
+      // Search inward from the ship for the closest point that belongs to each island.
+      // This respects Dawn Island's polygon coastline and prevents false matches to its
+      // large bounding radius when the ship is actually beside another island.
+      if (!landing) for (const island of islands) {
+        if (!island?.center) continue;
+        const outward = new THREE.Vector3(
+          shipPosition.x - island.center.x, 0,
+          shipPosition.z - island.center.z
+        );
+        if (outward.lengthSq() < 0.001) outward.set(0, 0, 1);
+        outward.normalize();
 
-      if (island) {
+        for (let step = 1; step <= 55; step += 1) {
+          const candidate = new THREE.Vector3(
+            shipPosition.x - outward.x * step,
+            island.groundY ?? 0.2,
+            shipPosition.z - outward.z * step
+          );
+          if (this.world.getIslandAt(candidate) === island) {
+            candidate.addScaledVector(outward, -2);
+            if (this.world.getIslandAt(candidate) !== island) candidate.addScaledVector(outward, 2);
+            const distance = shipPosition.distanceTo(candidate);
+            if (!landing || distance < landing.distance) landing = { island, position: candidate, distance };
+            break;
+          }
+        }
+      }
+
+      if (landing) {
         this.isSailing = false;
         this.ship.isControlled = false;
-
-        this.player.mesh.position.set(
-          island.center.x,
-          island.groundY ?? 0.2,
-          island.center.z + island.radius - 8
-        );
-
+        this.player.mesh.position.copy(landing.position);
+        this.player.mesh.position.y = landing.island.groundY ?? 0.2;
+        this.player.lastSafePosition.copy(this.player.mesh.position);
         this.player.velocity?.set(0, 0, 0);
+        this.player.isGrounded = true;
+        this.world.resolvePlayerCollision?.(this.player.mesh.position);
+        this.player.lastSafePosition.copy(this.player.mesh.position);
+      } else {
+        this.showBanner('Move closer to a shoreline or dock to disembark.');
       }
 
       return;

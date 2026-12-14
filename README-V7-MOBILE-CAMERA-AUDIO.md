@@ -27,3 +27,21 @@ The existing character, quests, enemies, ship, island and minimap code remain th
 - Joystick and action buttons sit in opposite bottom corners with iOS safe-area padding and translucent styling.
 - Third-person mobile framing is pulled back and raised slightly; mobile exposure is increased for clearer visibility.
 - Desktop layout and keyboard/mouse controls remain unchanged.
+
+
+## V9 camera stability and island travel
+- The player controller no longer writes the camera during movement or sailing. The adventure camera is the single camera owner, avoiding competing per-frame transforms.
+- The follow target is exponentially damped and uses the ship's stable deck height while sailing, reducing footstep and boat-bob camera shake.
+- Ship movement samples its travel path and stops before island shorelines; the Foosha dock approach corridor remains accessible.
+- Disembarking searches for the nearest point that is actually inside an island's land polygon/circle, then resets the player's safe position and ground state.
+- The procedural character remains the reliable runtime model. The repository's Luffy Blender file is not directly loadable by a browser; a GLB/GLTF export with compatible rig/animations is still required for replacing it.
+- The bundled environment GLTFs are loaded with their embedded materials by `environment-assets.js`; no absolute paths or external network dependencies are introduced.
+- Validation performed: source-level integration checks only. A live WebGL/device playtest is still required for visual, collision, and touch verification.
+
+- The Dawn mainland now uses a procedural, tiled grass/scrub base-color and bump texture instead of one untextured green fill.
+- The forest/mountain GLTF scenic set piece is repositioned over the Mount Colubo uplands, within the Dawn mainland composition.
+
+- External grass, rock, forest, and mountain GLTF instances are now grounded to Dawn Island's 2.0-unit terrain datum after their model bounds are fitted; the Shells Town house cluster retains its 2.25-unit ground alignment.
+- The Foosha pier is recognized as walkable ground, with an 8-unit shallow-water wading apron that slopes toward the sea. Beyond that safe depth, the player returns to the last safe shoreline position.
+
+- The Foosha dock is prioritized over the overlapping Dawn mainland polygon for both player ground height and disembark placement; the boat collision exemption covers that same pier corridor.

@@ -448,19 +448,44 @@ export class PlayerController {
       return;
     }
 
+    const dockY = world.getDockGroundAt?.(this.mesh.position);
+    if (Number.isFinite(dockY)) {
+      if (this.mesh.position.y <= dockY) {
+        this.mesh.position.y = dockY;
+        this.velocity.y = 0;
+        this.isGrounded = true;
+        this.lastSafePosition.copy(this.mesh.position);
+      } else {
+        this.isGrounded = false;
+      }
+      return;
+    }
+
     const island = world.getIslandAt(this.mesh.position);
 
-    // Prevent walking or falling off an island into the ocean.
+    // Allow the player to walk down the Foosha pier and wade through a shallow
+    // shoreline apron. Beyond that safe depth, retain the last valid ground point.
     if (!island) {
+      const shoreY = world.getShoreGroundAt?.(this.mesh.position);
+      if (Number.isFinite(shoreY)) {
+        if (this.mesh.position.y <= shoreY) {
+          this.mesh.position.y = shoreY;
+          this.velocity.y = 0;
+          this.isGrounded = true;
+          this.lastSafePosition.copy(this.mesh.position);
+        } else {
+          this.isGrounded = false;
+        }
+        return;
+      }
+
       this.mesh.position.x = this.lastSafePosition.x;
       this.mesh.position.z = this.lastSafePosition.z;
-
       if (this.mesh.position.y < this.lastSafePosition.y) {
         this.mesh.position.y = this.lastSafePosition.y;
         this.velocity.y = 0;
         this.isGrounded = true;
       }
-
       return;
     }
 
@@ -515,12 +540,7 @@ export class PlayerController {
 
       this.updateAnimation();
 
-      this.updateCamera(
-        ship.mesh.position,
-        22,
-        dt
-      );
-
+      // The centralized adventure camera owns the view; do not write the camera twice per frame.
       return;
     }
 
@@ -645,11 +665,7 @@ export class PlayerController {
 
     this.updateAnimation();
 
-    this.updateCamera(
-      this.mesh.position,
-      this.cameraDistance,
-      dt
-    );
+    // Camera update is centralized in adventure-upgrade.js to avoid competing transforms.
   }
 
   updateAnimation() {
