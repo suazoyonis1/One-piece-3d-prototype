@@ -188,9 +188,11 @@ export async function loadEnvironmentAssets(world) {
     });
     // Sketchfab's exported scene already includes its source-axis conversion.
     fitToHeight(mountainLandscape, 82);
-    mountainLandscape.position.x += anchor.x + 245;
-    mountainLandscape.position.z += anchor.z + 115;
-    mountainLandscape.position.y -= 0.35;
+    // Place the scenic forest/mountain asset over the Mount Colubo uplands,
+    // inside the Dawn mainland outline instead of beyond its eastern shore.
+    mountainLandscape.position.x += anchor.x + 28;
+    mountainLandscape.position.z += anchor.z - 165;
+    mountainLandscape.position.y += 1.65;
     mountainLandscape.traverse((object) => {
       if (!object.isMesh) return;
       object.castShadow = false;
