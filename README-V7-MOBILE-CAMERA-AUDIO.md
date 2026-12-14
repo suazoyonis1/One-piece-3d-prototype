@@ -37,3 +37,6 @@ The existing character, quests, enemies, ship, island and minimap code remain th
 - The procedural character remains the reliable runtime model. The repository's Luffy Blender file is not directly loadable by a browser; a GLB/GLTF export with compatible rig/animations is still required for replacing it.
 - The bundled environment GLTFs are loaded with their embedded materials by `environment-assets.js`; no absolute paths or external network dependencies are introduced.
 - Validation performed: source-level integration checks only. A live WebGL/device playtest is still required for visual, collision, and touch verification.
+
+- The Dawn mainland now uses a procedural, tiled grass/scrub base-color and bump texture instead of one untextured green fill.
+- The forest/mountain GLTF scenic set piece is repositioned over the Mount Colubo uplands, within the Dawn mainland composition.
