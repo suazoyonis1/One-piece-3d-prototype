@@ -173,20 +173,20 @@ export class World {
 
     // Sky
     this.scene.background = new THREE.Color(0x83d2ee);
-    this.scene.fog = new THREE.FogExp2(0xb4e3e8, 0.00038);
+    this.scene.fog = new THREE.FogExp2(0xb4e3e8, 0.00031);
     this.createAtmosphereSky();
 
     // Natural lighting
     const ambient = new THREE.HemisphereLight(
       0xd7f3ff,
-      0x647b58,
-      2.15
+      0x71846a,
+      2.45
     );
 
     this.ambientLight = ambient;
     this.scene.add(ambient);
 
-    const sun = new THREE.DirectionalLight(0xffedc7, 3.45);
+    const sun = new THREE.DirectionalLight(0xffedc7, 3.8);
 
     sun.position.set(120, 180, 100);
     sun.castShadow = true;
@@ -207,7 +207,7 @@ export class World {
     this.dayFog = new THREE.Color(0xb4e3e8);
     this.nightFog = new THREE.Color(0x263653);
     this.scene.add(sun);
-    this.moonLight = new THREE.DirectionalLight(0x9db8df, .22);
+    this.moonLight = new THREE.DirectionalLight(0x9db8df, .26);
     this.moonLight.position.set(-100,120,-80);
     this.scene.add(this.moonLight);
 
@@ -241,7 +241,7 @@ export class World {
       })
     );
 
-    this.oceanMesh.receiveShadow = true;
+    this.oceanMesh.receiveShadow = false;
     this.oceanMaterial = this.oceanMesh.material;
     this.dayWaterTint=new THREE.Color(0xffffff);this.nightWaterTint=new THREE.Color(0x536b80);
     this.oceanMesh.frustumCulled = false;
@@ -1433,6 +1433,14 @@ for (const endZ of [-depth / 2 - 0.12, depth / 2 + 0.12]) {
     return null;
   }
 
+  getGroundHeightAt(pos, island = this.getIslandAt(pos)) {
+    if (!pos || !island) return null;
+    if (island.id === 'dawn-mainland' && typeof this.dawnTerrainHeight === 'function') {
+      return this.dawnTerrainHeight(pos.x, pos.z);
+    }
+    return island.groundY ?? 0.2;
+  }
+
   getDockGroundAt(pos) {
     if (!pos) return null;
     return Math.abs(pos.x - 5) <= 4.8 && pos.z >= 22.5 && pos.z <= 57.5 ? 2.75 : null;
@@ -1501,7 +1509,14 @@ for (const endZ of [-depth / 2 - 0.12, depth / 2 + 0.12]) {
       this.moonDisc.visible=smoothDay<.68;
       this.stars.material.opacity=THREE.MathUtils.clamp((.58-smoothDay)*1.65,0,.9);
       this.stars.rotation.y=this.waterTime*.0018;
-      if(this.oceanMaterial?.bumpMap){this.oceanMaterial.bumpMap.offset.x=this.waterTime*.0035;this.oceanMaterial.bumpMap.offset.y=-this.waterTime*.0021;}
+      if(this.oceanMaterial?.bumpMap){
+        this.oceanMaterial.bumpMap.offset.x=this.waterTime*.0048;
+        this.oceanMaterial.bumpMap.offset.y=-this.waterTime*.0031;
+        if (this.oceanMaterial.map) {
+          this.oceanMaterial.map.offset.x = -this.waterTime * .0017;
+          this.oceanMaterial.map.offset.y = this.waterTime * .0011;
+        }
+      }
     }
     this.scene.background.copy(this.nightSky).lerp(this.daySky, smoothDay);
     this.scene.fog.color.copy(this.nightFog).lerp(this.dayFog, smoothDay);
@@ -1529,10 +1544,11 @@ for (const endZ of [-depth / 2 - 0.12, depth / 2 + 0.12]) {
       const z = this.waterPositions[i * 3 + 2];
 
       const wave =
-        Math.sin(x * 0.018 + z * .009 + this.waterTime * 1.05) * .43 +
-        Math.cos(z * 0.026 - x * .006 + this.waterTime * .78) * .27 +
-        Math.sin((x + z) * .047 + this.waterTime * 1.7) * .11 +
-        Math.cos((x - z) * .071 - this.waterTime * 1.3) * .055;
+        Math.sin(x * 0.014 + z * .008 + this.waterTime * .82) * .52 +
+        Math.cos(z * 0.021 - x * .009 + this.waterTime * .66) * .31 +
+        Math.sin((x + z) * .038 + this.waterTime * 1.28) * .15 +
+        Math.cos((x - z) * .063 - this.waterTime * 1.05) * .075 +
+        Math.sin(x * .11 + z * .074 + this.waterTime * 2.1) * .025;
 
       positions.array[i * 3 + 1] =
         this.waterPositions[i * 3 + 1] + wave;
@@ -1548,6 +1564,7 @@ for (const endZ of [-depth / 2 - 0.12, depth / 2 + 0.12]) {
 
     this.windFoliage?.forEach(item=>{item.object.rotation.z=Math.sin(this.waterTime*.8+item.phase)*item.amount;item.object.rotation.x=Math.cos(this.waterTime*.63+item.phase)*item.amount*.65;});
     this.foamRings?.forEach((ring,i)=>{ring.material.opacity=.13+.055*(.5+.5*Math.sin(this.waterTime*1.35+i));ring.rotation.z=Math.sin(this.waterTime*.22+i)*.012;});
+    if (this.mainlandFoam) this.mainlandFoam.material.opacity = .25 + .11 * (.5 + .5 * Math.sin(this.waterTime * 1.4));
     this.seabirds?.forEach(bird=>{
       const d=bird.userData;const phase=this.waterTime*d.speed+d.phase;
       bird.position.set(d.centerX+Math.cos(phase)*d.radius,d.altitude+Math.sin(phase*2.1)*2.1,d.centerZ+Math.sin(phase)*d.radius);
