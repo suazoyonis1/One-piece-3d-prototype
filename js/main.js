@@ -49,7 +49,7 @@ class OnePieceGame {
       this.renderer.shadowMap.enabled = !this.isMobileDevice;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.toneMappingExposure = 1.12;
+      this.renderer.toneMappingExposure = this.isMobileDevice ? 1.28 : 1.16;
       this.renderer.info.autoReset = true;
 
       // Scene
@@ -57,7 +57,7 @@ class OnePieceGame {
 
       // Camera
       this.camera = new THREE.PerspectiveCamera(
-        60,
+        this.isMobileDevice ? 66 : 62,
         window.innerWidth / window.innerHeight,
         0.1,
         1200
