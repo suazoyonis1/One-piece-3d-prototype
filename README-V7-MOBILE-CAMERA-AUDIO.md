@@ -19,3 +19,11 @@ Use the left joystick to move and turn, drag the right-side camera area to orbit
 
 ## Compatibility notes
 The existing character, quests, enemies, ship, island and minimap code remain the source of gameplay state. First-person mode currently changes the camera and hides the character mesh; it does not create a separate first-person arm rig. No external audio or model downloads are required.
+
+## V8 mobile HUD layout
+- Touch/small-screen layouts hide the large stats card, center compass, keyboard legend and quest card by default.
+- A circular top-left sea chart and compact HP/Stamina/Berries/Level readout preserve essential navigation and status.
+- The top-right HUD button expands/collapses full stats and the current quest on demand.
+- Joystick and action buttons sit in opposite bottom corners with iOS safe-area padding and translucent styling.
+- Third-person mobile framing is pulled back and raised slightly; mobile exposure is increased for clearer visibility.
+- Desktop layout and keyboard/mouse controls remain unchanged.
