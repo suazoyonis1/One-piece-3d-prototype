@@ -40,3 +40,6 @@ The existing character, quests, enemies, ship, island and minimap code remain th
 
 - The Dawn mainland now uses a procedural, tiled grass/scrub base-color and bump texture instead of one untextured green fill.
 - The forest/mountain GLTF scenic set piece is repositioned over the Mount Colubo uplands, within the Dawn mainland composition.
+
+- External grass, rock, forest, and mountain GLTF instances are now grounded to Dawn Island's 2.0-unit terrain datum after their model bounds are fitted; the Shells Town house cluster retains its 2.25-unit ground alignment.
+- The Foosha pier is recognized as walkable ground, with an 8-unit shallow-water wading apron that slopes toward the sea. Beyond that safe depth, the player returns to the last safe shoreline position.
