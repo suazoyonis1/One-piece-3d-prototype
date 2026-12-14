@@ -105,7 +105,7 @@ export async function loadEnvironmentAssets(world) {
         fitToHeight(plant,0.45+site.scale*2.15);
         plant.rotation.set(0,site.yaw,0);
         const groundY=world.getGroundHeightAt?.(new THREE.Vector3(site.x,0,site.z),dawn)??anchorY;
-        plant.position.set(site.x,groundY,site.z);
+        plant.position.set(site.x,groundY+plant.position.y,site.z);
         world.scene.add(plant); report.plants++;
       });
     } else console.warn('Single grass plant node Grass_Reeds_LOD0 not found.');
@@ -137,7 +137,7 @@ export async function loadEnvironmentAssets(world) {
       // Force a pure vertical-axis yaw after scaling; no pitch/roll survives.
       tree.rotation.set(0,site.yaw,0);
       const groundY=world.getGroundHeightAt?.(new THREE.Vector3(site.x,0,site.z),dawn)??anchorY;
-      tree.position.set(site.x,groundY,site.z);
+      tree.position.set(site.x,groundY+tree.position.y,site.z);
       world.scene.add(tree);report.trees++;
     });
   } else console.warn('Optional forest tree pack could not load.',forestResult.reason);
