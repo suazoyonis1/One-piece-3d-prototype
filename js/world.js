@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { buildDawnIsland } from './dawn-island.js';
 import { createCharacterMesh } from './models.js';
-import { loadEnvironmentAssets } from './environment-assets.js?v=20';
+import { loadEnvironmentAssets } from './environment-assets.js?v=21';
 
 // Procedural ground textures
 function createGroundTexture(baseColor, details, repeat = 8) {
