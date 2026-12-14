@@ -848,7 +848,9 @@ export class World {
     );
 
     beach.rotation.x = -Math.PI / 2;
-    beach.position.y = groundY + 0.08;
+    // This decorative sand band now sits on the low sloping shoreline instead
+    // of floating at the village plateau height.
+    beach.position.y = 0.55;
     beach.receiveShadow = true;
     this.scene.add(beach);
 
