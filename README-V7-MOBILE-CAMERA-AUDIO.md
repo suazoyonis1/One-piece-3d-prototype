@@ -83,3 +83,14 @@ The existing character, quests, enemies, ship, island and minimap code remain th
 - Places varied-size tree and plant instances in the Dawn mainland forest zone, leaving selected clearings and grounding instances with `getGroundHeightAt`.
 - Stops loading the forest-mountain-landscape GLTF as one object; inspection showed a huge pre-composed scene with hundreds of duplicated nodes, not a clean single mountain asset.
 - All asset URLs remain relative to `./assets/external/`. Validation is source-level only; live browser/GPU testing remains necessary.
+
+
+## V13 upright full-island vegetation
+- Imported tree and plant source roots are normalized to upright Y-up orientation; source pack world pitch/roll is discarded.
+- Instances receive yaw-only rotation around Y. No slope-normal alignment is applied.
+- Tree and plant placement samples the full Dawn mainland polygon instead of a single northern-side band.
+- Vegetation clearances protect Foosha, village approaches, Goa, Gray Terminal, and the dock corridor.
+- Tree sizes use small, medium, large, and giant tiers; plants vary from small ground clumps to taller reeds.
+- Every instance is snapped to the Dawn island ground-height function while preserving the fitted model's bottom-pivot offset.
+- Environment module cache key bumped to V21 for GitHub Pages.
+- Validation is source-level only; visual checks on phone/desktop and GPU performance remain to be completed.
