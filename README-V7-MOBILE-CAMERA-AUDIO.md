@@ -59,3 +59,6 @@ The existing character, quests, enemies, ship, island and minimap code remain th
 - Terrain vertex colors now blend a sandy low shoreline into olive grass and exposed rocky highlands; the mesh is sufficiently subdivided for the shared height function to create contoured relief.
 - NPCs and enemies now resample the same world ground-height function after movement, so characters on Mount Colubo follow the raised terrain rather than hovering at the old flat-world height.
 - Dock collision and landing are data-driven for both Foosha Village Pier and Loguetown Harbor; the ship keeps a narrow approach corridor to each dock and disembarks onto the nearest deck.
+
+- Treasure caches now use the same island ground-height query as the player and NPCs, including the raised Mount Colubo terrain.
+- Procedural character animation resets temporary attack/gesture offsets each frame so idle and locomotion poses do not inherit stale arm or torso rotations.
