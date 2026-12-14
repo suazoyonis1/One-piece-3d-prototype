@@ -515,6 +515,9 @@ export class World {
       cache.add(lock);
 
       cache.position.copy(data.position);
+      const cacheIsland = this.getIslandAt(cache.position);
+      const cacheGround = this.getGroundHeightAt(cache.position, cacheIsland);
+      if (Number.isFinite(cacheGround)) cache.position.y = cacheGround;
       cache.userData = { ...data, opened: false, lidPivot };
       cache.traverse(object => {
         if (object.isMesh) { object.castShadow = true; object.receiveShadow = true; }
@@ -1577,8 +1580,8 @@ for (const endZ of [-depth / 2 - 0.12, depth / 2 + 0.12]) {
     positions.needsUpdate = true;
 
     // Recalculate ocean normals less frequently
-    if (Math.floor(this.waterTime * 10) !==
-        Math.floor((this.waterTime - dt) * 10)) {
+    if (Math.floor(this.waterTime * 14) !==
+        Math.floor((this.waterTime - dt) * 14)) {
       this.oceanMesh.geometry.computeVertexNormals();
     }
 
