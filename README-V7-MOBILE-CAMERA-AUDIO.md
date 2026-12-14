@@ -1,21 +1,21 @@
-# V7 mobile and camera upgrade
+# V7 mobile, camera and audio upgrade
 
-This update is based on the current `main` branch of the repository. It preserves the existing Dawn Island, quests, player combat, ship and environment asset systems.
+This branch adds a mobile control layer and a user-controlled orbit camera while retaining the existing Dawn Island gameplay systems.
 
-## Changes
-- Adds a responsive compass/objective strip.
-- Adds a mobile virtual movement stick, touch camera drag, and Jump/Attack/Dash/Skill/Interact controls.
-- Adds first-person/third-person switching (Tab on desktop, on-screen button on touch devices).
-- Adds a smoothed over-the-shoulder camera with periodic raycast obstruction checks.
-- Adds procedural Web Audio feedback and a simple ocean-noise ambience, unlocked after a user gesture.
-- Caps mobile device pixel ratio and disables real-time shadows on touch-first devices.
-- Removes the empty `js/delete` file.
+## Included
+- Responsive mobile movement joystick.
+- Touch camera drag zone and on-screen Jump, Attack, Dash, Skill and Interact actions.
+- First-person/third-person camera toggle (Tab on desktop).
+- Smooth shoulder camera with raycast obstruction avoidance.
+- Procedural Web Audio cues and a low-volume synthesized ambient sea bed, unlocked only after user input.
+- Mobile pixel-ratio cap and reduced mobile shadow cost.
+- Compass strip that complements the existing quest panel and minimap.
 
 ## Desktop
-WASD/arrow keys move using the existing movement system; right mouse drag orbits the camera; Tab switches perspective; Space jumps; left-click attacks; C dodges; Q uses Gomu Pistol; F interacts; M toggles sound.
+WASD/arrow keys move, right mouse drag orbits the camera, Tab switches camera view, Space jumps, left-click performs the existing melee combo, C dodges, Q uses Gomu Pistol, F interacts, and M toggles sound.
 
 ## Mobile
-Use the left virtual stick to move/turn, drag the right side of the screen to orbit, and use the on-screen action buttons.
+Use the left joystick to move and turn, drag the right-side camera area to orbit, and tap the on-screen actions.
 
-## Notes
-The first-person mode hides the player mesh and uses the existing third-person character camera target. It does not yet add first-person arm meshes. Audio is synthesized locally with the Web Audio API; no audio downloads are required.
+## Compatibility notes
+The existing character, quests, enemies, ship, island and minimap code remain the source of gameplay state. First-person mode currently changes the camera and hides the character mesh; it does not create a separate first-person arm rig. No external audio or model downloads are required.
