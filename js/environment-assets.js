@@ -26,9 +26,21 @@ function extractNamedObjects(root, pattern) {
   const found=[];
   root.traverse((object)=>{
     if(object===root || !pattern.test(object.name||"")) return;
+    root.updateWorldMatrix(true, true);
     const clone=object.clone(true);
-    clone.position.set(0,0,0); clone.rotation.set(0,0,0); clone.scale.set(1,1,1);
-    clone.updateMatrixWorld(true); found.push(clone);
+    const worldPosition=new THREE.Vector3(), worldQuaternion=new THREE.Quaternion(), worldScale=new THREE.Vector3();
+    object.matrixWorld.decompose(worldPosition,worldQuaternion,worldScale);
+    clone.position.copy(worldPosition);
+    clone.quaternion.copy(worldQuaternion);
+    clone.scale.copy(worldScale);
+    clone.updateMatrixWorld(true);
+    const bounds=new THREE.Box3().setFromObject(clone);
+    const center=bounds.getCenter(new THREE.Vector3());
+    clone.position.x-=center.x;
+    clone.position.z-=center.z;
+    clone.position.y-=bounds.min.y;
+    clone.updateMatrixWorld(true);
+    found.push(clone);
   });
   return found;
 }
@@ -55,7 +67,7 @@ export async function loadEnvironmentAssets(world) {
 
   if (grassResult.status === 'fulfilled') {
     // One plant source consists of reeds + base meshes; clone only that plant.
-    const plantSource = grassResult.value.scene.getObjectByName('Grass_Reeds_LOD0');
+    const plantSource = extractNamedObjects(grassResult.value.scene, /^Grass_Reeds_LOD0$/)[0];
     if (plantSource) {
       for (let i=0;i<34;i++) {
         const angle=i*2.399963, radius=34+seeded(i,7)*116;
