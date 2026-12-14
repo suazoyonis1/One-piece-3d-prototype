@@ -605,16 +605,17 @@ class OnePieceGame {
 
       this.world.update(dt,this.camera);
 
+      const inputKeys = this.adventureUpgrade ? this.adventureUpgrade.getInput(this.keys) : this.keys;
       this.ship.update(
         dt,
-        this.keys,
+        inputKeys,
         this.world
       );
 
-      this.adventureUpgrade?.applyTouchInput();
+      const inputKeys = this.adventureUpgrade ? this.adventureUpgrade.getInput(this.keys) : this.keys;
       this.player.update(
         dt,
-        this.keys,
+        inputKeys,
         this.world,
         this.isSailing,
         this.ship
