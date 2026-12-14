@@ -55,3 +55,7 @@ The existing character, quests, enemies, ship, island and minimap code remain th
 - The missing browser GLTF request for Luffy was removed. The game now uses its detailed articulated procedural Luffy model (straw hat, red vest, facial features, layered clothing and animation) without a guaranteed 404. The Blender source remains in the repository but still needs an exported GLB/GLTF to use that exact source mesh.
 - Boat travel now has an additional collision buffer around the Foosha pier deck as well as island shoreline checks; disembarking uses the shared terrain height.
 - Validation: source-level checks only. A live GitHub Pages WebGL playtest, device performance test, and visual inspection of every external GLTF asset are still required.
+
+- Terrain vertex colors now blend a sandy low shoreline into olive grass and exposed rocky highlands; the mesh is sufficiently subdivided for the shared height function to create contoured relief.
+- NPCs and enemies now resample the same world ground-height function after movement, so characters on Mount Colubo follow the raised terrain rather than hovering at the old flat-world height.
+- Dock collision and landing are data-driven for both Foosha Village Pier and Loguetown Harbor; the ship keeps a narrow approach corridor to each dock and disembarks onto the nearest deck.
