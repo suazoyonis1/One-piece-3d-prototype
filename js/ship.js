@@ -2,6 +2,38 @@
 import * as THREE from 'three';
 import { createGoingMerryMesh } from './models.js';
 
+function pointInPolygon(x, z, polygon) {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const [xi, zi] = polygon[i], [xj, zj] = polygon[j];
+    if (((zi > z) !== (zj > z)) && x < (xj - xi) * (z - zi) / ((zj - zi) || 1e-6) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+function distanceToSegment(x, z, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az;
+  const lengthSq = dx * dx + dz * dz;
+  const t = lengthSq ? THREE.MathUtils.clamp(((x - ax) * dx + (z - az) * dz) / lengthSq, 0, 1) : 0;
+  return Math.hypot(x - (ax + dx * t), z - (az + dz * t));
+}
+
+function blockedByShoreline(position, island, clearance = 4.2) {
+  // Keep the Foosha pier corridor open so the ship can reach the dock.
+  if (island.id === 'foosha' && Math.abs(position.x - 5) < 7.2 && position.z > 20 && position.z < 64) return false;
+  if (island.polygon?.length) {
+    const polygon = island.polygon;
+    if (pointInPolygon(position.x, position.z, polygon)) return true;
+    let edgeDistance = Infinity;
+    for (let i = 0; i < polygon.length; i++) {
+      const a = polygon[i], b = polygon[(i + 1) % polygon.length];
+      edgeDistance = Math.min(edgeDistance, distanceToSegment(position.x, position.z, a[0], a[1], b[0], b[1]));
+    }
+    return edgeDistance < clearance;
+  }
+  return Math.hypot(position.x - island.center.x, position.z - island.center.z) < island.radius + clearance;
+}
+
 export class PirateShip {
   constructor(scene) {
     this.mesh = createGoingMerryMesh();
@@ -69,7 +101,26 @@ export class PirateShip {
       Math.cos(this.mesh.rotation.y)
     );
 
-    this.mesh.position.addScaledVector(forward, this.speed * dt);
+    const travel = this.speed * dt;
+    const start = this.mesh.position.clone();
+    const proposed = start.clone().addScaledVector(forward, travel);
+    let blocked = false;
+    if (world?.islands?.length && Math.abs(travel) > 0.001) {
+      const alreadyAground = world.islands.some(island => blockedByShoreline(start, island, 0.8));
+      if (!alreadyAground) {
+        const samples = Math.max(1, Math.ceil(Math.abs(travel) / 1.5));
+        for (let i = 1; i <= samples && !blocked; i++) {
+          const sample = start.clone().lerp(proposed, i / samples);
+          blocked = world.islands.some(island => blockedByShoreline(sample, island, 4.2));
+        }
+      }
+    }
+    if (blocked) {
+      this.speed = 0;
+      this.mesh.position.copy(start);
+    } else {
+      this.mesh.position.copy(proposed);
+    }
 
     // gentle movement on the water
     this.mesh.position.y =
