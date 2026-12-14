@@ -105,19 +105,38 @@ export async function loadEnvironmentAssets(world) {
   }
 
   if (forestResult.status === 'fulfilled') {
-    // The source is a complete multi-tree/rock display pack. Use one scaled
-    // grove as a landmark rather than cloning all 30 meshes across the map.
-    const grove = prepareModel(forestResult.value.scene, { castShadow: false });
-    fitToHeight(grove, 24);
-    grove.position.y += world.getGroundHeightAt?.(new THREE.Vector3(anchor.x - 154, 0, anchor.z - 178), dawn) ?? anchorY;
-    grove.position.x += anchor.x - 154;
-    grove.position.z += anchor.z - 178;
-    grove.rotation.y = -0.28;
-    grove.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-    world.scene.add(grove);
-    report.forestPacks++;
+    // Use the licensed 3D forest-tree GLTF pack for every tree silhouette.
+    // Several groves at different scales create a continuous forest edge from
+    // the foothills up into Mount Colubo without the old procedural sphere trees.
+    const grovePlacements = [
+      { x: -154, z: -178, height: 42, rotation: -0.28 },
+      { x: -104, z: -224, height: 34, rotation: 0.62 },
+      { x: -42, z: -274, height: 48, rotation: 1.18 },
+      { x: 58, z: -252, height: 38, rotation: -0.74 },
+      { x: 116, z: -204, height: 31, rotation: 2.12 },
+      { x: 6, z: -192, height: 36, rotation: 0.24 }
+    ];
+    grovePlacements.forEach((placement, index) => {
+      const grove = prepareModel(forestResult.value.scene.clone(true), { castShadow: true, receiveShadow: true });
+      fitToHeight(grove, placement.height);
+      const worldX = anchor.x + placement.x;
+      const worldZ = anchor.z + placement.z + 75;
+      const groundY = world.getGroundHeightAt?.(new THREE.Vector3(worldX, 0, worldZ), dawn) ?? anchorY;
+      grove.position.x += worldX;
+      grove.position.y += groundY;
+      grove.position.z += worldZ;
+      grove.rotation.y = placement.rotation;
+      grove.traverse((object) => {
+        if (!object.isMesh) return;
+        object.castShadow = true;
+        object.receiveShadow = true;
+        object.frustumCulled = true;
+      });
+      world.scene.add(grove);
+      report.forestPacks++;
+    });
   } else {
-    console.warn('Optional forest model could not load; keeping procedural trees.', forestResult.reason);
+    console.warn('Optional 3D forest tree pack could not load; no procedural replacement trees are generated.', forestResult.reason);
   }
 
   // One animated crest mesh adds a readable breaking-wave accent offshore.
@@ -191,16 +210,16 @@ export async function loadEnvironmentAssets(world) {
       receiveShadow: false
     });
     // Sketchfab's exported scene already includes its source-axis conversion.
-    fitToHeight(mountainLandscape, 82);
+    fitToHeight(mountainLandscape, 148);
     // Place the scenic forest/mountain asset over the Mount Colubo uplands,
     // inside the Dawn mainland outline instead of beyond its eastern shore.
-    mountainLandscape.position.x += anchor.x + 28;
-    mountainLandscape.position.z += anchor.z - 165;
-    mountainLandscape.position.y += (world.getGroundHeightAt?.(new THREE.Vector3(anchor.x + 28, 0, anchor.z - 165), dawn) ?? anchorY) - 0.35;
+    mountainLandscape.position.x += anchor.x + 18;
+    mountainLandscape.position.z += anchor.z - 172;
+    mountainLandscape.position.y += (world.getGroundHeightAt?.(new THREE.Vector3(anchor.x + 18, 0, anchor.z - 172), dawn) ?? anchorY) - 0.35;
     mountainLandscape.traverse((object) => {
       if (!object.isMesh) return;
       object.castShadow = false;
-      object.receiveShadow = false;
+      object.receiveShadow = true;
       object.frustumCulled = true;
     });
     world.scene.add(mountainLandscape);

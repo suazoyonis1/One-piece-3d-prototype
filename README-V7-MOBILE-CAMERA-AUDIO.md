@@ -64,3 +64,13 @@ The existing character, quests, enemies, ship, island and minimap code remain th
 - Procedural character animation resets temporary attack/gesture offsets each frame so idle and locomotion poses do not inherit stale arm or torso rotations.
 - The shoreline apron now supports up to 24 units of gradual shallow-water movement; Dawn mainland transitions begin at the same low beach datum as the displaced terrain, avoiding a sudden height step at the coast.
 - Foosha Village now has a contoured radial terrain surface too: the village streets remain level while the outer island transitions into a sandy shoreline and low grassy hills. Foliage, rocks, tufts, bushes and flowers on the island are positioned using that same ground-height function.
+
+
+## V11 realistic forest and mountain pass
+- Removed the hand-built procedural tree meshes from Dawn Island and the other island decorators. Tree silhouettes now come from the repository's licensed 3D GLTF forest assets only; the small ground-cover and rock dressing remains separate.
+- Replaced the one small forest-pack placement with six imported GLTF grove placements at varied heights and rotations, distributed from the foothills through Mount Colubo. The shared terrain-height function grounds each grove.
+- Increased the Dawn terrain mountain ridge, side faces and foothill shoulders substantially, creating a wider and steeper Mount Colubo profile for both visuals and player ground-height queries.
+- Removed the old row of simple cone peaks. The existing high-detail forest/mountain landscape GLTF is scaled up from 82 to 148 units and grounded over the raised ridge.
+- Existing GLTF material maps remain loaded through GLTFLoader, including the forest pack's base-color, normal and metallic/roughness textures. Imported tree meshes now cast desktop shadows and receive terrain shading.
+- Mobile and desktop controls, quests, island layout and GitHub Pages relative asset paths are unchanged.
+- Validation performed: source-level checks only. Live WebGL screenshots, mobile GPU performance and tree-pack visual quality still require browser testing.
