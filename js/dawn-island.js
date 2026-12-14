@@ -51,24 +51,6 @@ function subdivideGeometry(source, levels = 4) {
   return result;
 }
 
-function addTree(scene, x, z, scale = 1, groundY = 2) {
-  const g = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.35, .55, 5, 8), mat(0x76502e));
-  trunk.position.y = 2.5;
-  g.add(trunk);
-  for (let i = 0; i < 6; i++) {
-    const leaf = new THREE.Mesh(new THREE.SphereGeometry(2.1, 9, 7), mat([0x286c35,0x347e3d,0x438d45][i%3]));
-    const a = i * Math.PI / 3;
-    leaf.position.set(Math.cos(a)*1.2, 5.2 + (i%2)*.45, Math.sin(a)*1.2);
-    leaf.scale.set(1.1,.75,1);
-    g.add(leaf);
-  }
-  g.position.set(x, groundY, z);
-  g.scale.setScalar(scale);
-  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  scene.add(g);
-}
-
 function addHouse(scene, x, z, width, height, color, roofColor, groundY = 2.2) {
   const g = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(width,height,width*.8), mat(color));
@@ -126,11 +108,14 @@ export function buildDawnIsland(scene, world) {
     const edge = edgeDistance(x, z, polygon);
     const beach = THREE.MathUtils.smoothstep(edge, 0, 18);
     const base = THREE.MathUtils.lerp(0.28, 2.0, beach);
-    const ridge = 18.5 * Math.exp(-(((x-22)*(x-22))/5200 + ((z+242)*(z+242))/3300));
-    const shoulder = 7.2 * Math.exp(-(((x+78)*(x+78))/3100 + ((z+205)*(z+205))/5600));
-    const rolling = (Math.sin(x*.035 + z*.012) * Math.cos(z*.027 - x*.018)) * 0.62 * beach;
-    const foothill = 2.6 * Math.exp(-(((x-86)*(x-86))/7600 + ((z+190)*(z+190))/5200));
-    return base + ridge + shoulder + foothill + rolling;
+    // A broad, steep mountain spine with several shoulders rather than isolated cones.
+    const ridge = 43 * Math.exp(-(((x-18)*(x-18))/4200 + ((z+242)*(z+242))/2700));
+    const westFace = 19 * Math.exp(-(((x+62)*(x+62))/2300 + ((z+222)*(z+222))/3900));
+    const eastFace = 16 * Math.exp(-(((x-88)*(x-88))/2500 + ((z+226)*(z+226))/4300));
+    const shoulder = 14 * Math.exp(-(((x+78)*(x+78))/2800 + ((z+205)*(z+205))/4900));
+    const rolling = (Math.sin(x*.035 + z*.012) * Math.cos(z*.027 - x*.018)) * 0.9 * beach;
+    const foothill = 6.5 * Math.exp(-(((x-86)*(x-86))/6500 + ((z+190)*(z+190))/4800));
+    return base + ridge + westFace + eastFace + shoulder + foothill + rolling;
   };
   world.dawnTerrainHeight = terrainHeight;
 
@@ -219,18 +204,8 @@ export function buildDawnIsland(scene, world) {
     polygon
   });
 
-  // Mount Colubo ridgeline and wooded foothills
-  const ridgeMat = mat(0x65745a);
-  for (let i=0;i<9;i++) {
-    const peak = new THREE.Mesh(new THREE.ConeGeometry(17 + (i%3)*5, 42 + (i%4)*9, 7), ridgeMat);
-    peak.position.set(-65 + i*19, 20 + (i%3)*3, -250 + Math.sin(i*.7)*13);
-    peak.castShadow = true; scene.add(peak);
-  }
-  for (let i=0;i<62;i++) {
-    const a = i*2.399, r = 28 + (i%9)*8;
-    const x = 30 + Math.cos(a)*r, z = -174 + Math.sin(a)*r;
-    addTree(scene, x, z, .75 + (i%4)*.12, terrainHeight(x,z));
-  }
+  // Mount Colubo is now formed by the shared contoured terrain and the
+  // imported high-detail mountain/forest GLTF set pieces.
   addLabel(scene,'MOUNT COLUBO',30,-178,0xc5d8a0);
 
   // Gray Terminal: dense, rough shanty settlement
@@ -238,11 +213,6 @@ export function buildDawnIsland(scene, world) {
     const x = -135 + (i%6)*12 + Math.sin(i*2)*3;
     const z = -108 + Math.floor(i/6)*13 + Math.cos(i)*3;
     addHouse(scene,x,z,6 + (i%3),3.5 + (i%2),[0x76604a,0x8a7358,0x6b6257][i%3],0x4b4037,terrainHeight(x,z));
-  }
-  for (let i=0;i<26;i++) {
-    const a=i*2.4, r=8+(i%6)*5;
-    const x=-132+Math.cos(a)*r, z=-105+Math.sin(a)*r;
-    addTree(scene,x,z,.55,terrainHeight(x,z));
   }
   addLabel(scene,'GRAY TERMINAL',-130,-112,0xf0c58c);
 
@@ -264,11 +234,7 @@ export function buildDawnIsland(scene, world) {
   scene.add(palace);
   addLabel(scene,'GOA KINGDOM',130,-210,0xffe6ae);
 
-  // Trail markers and scattered wilderness trees make the route readable.
-  for(let i=0;i<48;i++){
-    const t=i/47;
-    const x = -8 + t*118, z = -35 - t*86 + Math.sin(t*12)*8;
-    addTree(scene,x,z,.65+(i%3)*.12,terrainHeight(x,z));
-  }
+  // Forest trails remain clear; imported GLTF tree groves are placed by
+  // environment-assets.js and grounded to this same terrain function.
   addLabel(scene,'FOOSHA VILLAGE',0,7,0xffe08a);
 }
