@@ -129,11 +129,24 @@ export function buildDawnIsland(scene, world) {
   const geo = subdivideGeometry(new THREE.ShapeGeometry(outline, 96), 4);
   geo.rotateX(-Math.PI/2);
   const localPositions = geo.attributes.position;
+  const terrainColors = new Float32Array(localPositions.count * 3);
+  const sandColor = new THREE.Color(0xd6c49b);
+  const grassColor = new THREE.Color(0x8da36b);
+  const rockColor = new THREE.Color(0x929187);
   for (let i = 0; i < localPositions.count; i++) {
     const worldX = localPositions.getX(i);
     const worldZ = localPositions.getZ(i) - 75;
-    localPositions.setY(i, terrainHeight(worldX, worldZ) - 1.95);
+    const height = terrainHeight(worldX, worldZ);
+    const edge = edgeDistance(worldX, worldZ, polygon);
+    localPositions.setY(i, height - 1.95);
+    const tint = grassColor.clone();
+    if (height > 8) tint.lerp(rockColor, THREE.MathUtils.smoothstep(height, 8, 22) * .82);
+    if (edge < 13) tint.lerp(sandColor, 1 - THREE.MathUtils.smoothstep(edge, 2, 13));
+    terrainColors[i*3] = tint.r;
+    terrainColors[i*3+1] = tint.g;
+    terrainColors[i*3+2] = tint.b;
   }
+  geo.setAttribute('color', new THREE.BufferAttribute(terrainColors, 3));
   localPositions.needsUpdate = true;
   geo.computeVertexNormals();
 
@@ -144,9 +157,9 @@ export function buildDawnIsland(scene, world) {
   terrainCanvas.width = terrainCanvas.height = 512;
   const terrainContext = terrainCanvas.getContext('2d');
   const terrainGradient = terrainContext.createLinearGradient(0, 0, 512, 512);
-  terrainGradient.addColorStop(0, '#78965a');
-  terrainGradient.addColorStop(.52, '#66864e');
-  terrainGradient.addColorStop(1, '#8a9a61');
+  terrainGradient.addColorStop(0, '#b4aa87');
+  terrainGradient.addColorStop(.52, '#89966d');
+  terrainGradient.addColorStop(1, '#a39b79');
   terrainContext.fillStyle = terrainGradient;
   terrainContext.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 13500; i++) {
@@ -175,8 +188,8 @@ export function buildDawnIsland(scene, world) {
   terrainBump.colorSpace = THREE.NoColorSpace;
   terrainBump.needsUpdate = true;
   const landMaterial = new THREE.MeshStandardMaterial({
-    color: 0xffffff, map: terrainMap, bumpMap: terrainBump,
-    bumpScale: .11, roughness: .97, metalness: 0
+    color: 0xffffff, map: terrainMap, vertexColors: true, bumpMap: terrainBump,
+    bumpScale: .13, roughness: .97, metalness: 0
   });
   const land = new THREE.Mesh(geo, landMaterial);
   land.position.set(0,1.95,-75);
@@ -230,8 +243,8 @@ export function buildDawnIsland(scene, world) {
     const wall = new THREE.Mesh(new THREE.BoxGeometry(3,10,38),wallMat);
     wall.position.set(x,7,z); wall.rotation.y=rot; wall.castShadow=true; scene.add(wall);
   }
-  addHouse(scene,116,-130,12,9,0xe6d5b3,0x9d8d79);
-  addHouse(scene,145,-130,12,9,0xe0cba5,0x8b806f);
+  addHouse(scene,116,-130,12,9,0xe6d5b3,0x9d8d79,terrainHeight(116,-130));
+  addHouse(scene,145,-130,12,9,0xe0cba5,0x8b806f,terrainHeight(145,-130));
   const palace = new THREE.Group();
   const base = new THREE.Mesh(new THREE.BoxGeometry(42,20,28),mat(0xe8dcc4));
   base.position.y=12;
