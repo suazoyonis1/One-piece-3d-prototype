@@ -662,6 +662,17 @@ export class World {
       rock.scale.set(1.2,.62,.9);rock.rotation.set(Math.random(),Math.random(),Math.random());rock.castShadow=true;rock.receiveShadow=true;this.scene.add(rock);
     }
     const earthMat=new THREE.MeshStandardMaterial({map:grassTexture,bumpMap:grassTexture,bumpScale:.11,color:0x8ab36a,roughness:1});
+    // Keep small ground-cover foliage after removing the old procedural tree
+    // generator. These are grass/bush materials, not replacement tree meshes.
+    const leafMats = [0x648b48, 0x789b50, 0x527b43, 0x8ba85a].map((color) =>
+      new THREE.MeshStandardMaterial({
+        color,
+        map: grassTexture,
+        bumpMap: grassTexture,
+        bumpScale: 0.08,
+        roughness: 0.96
+      })
+    );
     for(let i=0;i<7;i++){
       const a=Math.random()*Math.PI*2,d=radius*(.25+Math.random()*.48);
       const moundX=center.x+Math.cos(a)*d, moundZ=center.z+Math.sin(a)*d;
