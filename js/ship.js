@@ -33,6 +33,15 @@ function signedShoreDistance(position, island) {
   return Math.hypot(position.x - island.center.x, position.z - island.center.z) - island.radius;
 }
 
+function signedDockDistance(position) {
+  // Foosha pier deck: boats stop just offshore, where players can still disembark.
+  const dx = Math.max(Math.abs(position.x - 5) - 6, 0);
+  const dz = Math.max(Math.abs(position.z - 40) - 17.5, 0);
+  const outside = Math.hypot(dx, dz);
+  const inside = Math.min(Math.max(Math.abs(position.x - 5) - 6, Math.abs(position.z - 40) - 17.5), 0);
+  return outside + inside;
+}
+
 export class PirateShip {
   constructor(scene) {
     this.mesh = createGoingMerryMesh();
@@ -104,7 +113,19 @@ export class PirateShip {
     const start = this.mesh.position.clone();
     const proposed = start.clone().addScaledVector(forward, travel);
     let blocked = false;
-    if (world?.islands?.length && Math.abs(travel) > 0.001) {
+    if (Math.abs(travel) > 0.001) {
+      const samples = Math.max(1, Math.ceil(Math.abs(travel) / 1.5));
+      const startDock = signedDockDistance(start) - 4.0;
+      const endDock = signedDockDistance(proposed) - 4.0;
+      if (startDock < 0 && endDock <= startDock + 0.02) blocked = true;
+      else if (startDock >= 0) {
+        for (let i = 1; i <= samples; i++) {
+          const sample = start.clone().lerp(proposed, i / samples);
+          if (signedDockDistance(sample) < 4.0) { blocked = true; break; }
+        }
+      }
+    }
+    if (!blocked && world?.islands?.length && Math.abs(travel) > 0.001) {
       const samples = Math.max(1, Math.ceil(Math.abs(travel) / 1.5));
       for (const island of world.islands) {
         const startDistance = signedShoreDistance(start, island);
