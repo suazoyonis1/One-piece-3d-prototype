@@ -1,6 +1,5 @@
 
 import * as THREE from 'three';
-import { GLTFLoader } from './GLTFLoader.js';
 import { mergeGeometries } from './BufferGeometryUtils.js';
 
 // ========================================
@@ -316,6 +315,10 @@ function createProceduralCharacter(type = 'pirate') {
     const moving=state==='walk'||state==='run';
     const stride=state==='run'?10.5:7.2;
     const swing=moving?Math.sin(time*stride)*Math.min(1,speed):0;
+    // Reset transient pose offsets before applying the current animation state.
+    rootBody.rotation.x = 0;
+    arms[0].shoulder.rotation.z = 0;
+    arms[1].shoulder.rotation.z = 0;
     legs[0].rotation.x=swing*.78; legs[1].rotation.x=-swing*.78;
     arms[0].shoulder.rotation.x=-swing*.62; arms[1].shoulder.rotation.x=swing*.62;
     arms[0].elbow.rotation.x=moving?-.12:Math.sin(time*1.4)*.025;
@@ -331,8 +334,9 @@ function createProceduralCharacter(type = 'pirate') {
     if(state==='sweep') { arms[1].shoulder.rotation.x=-.25+Math.sin(time*4)*.45; arms[1].shoulder.rotation.z=-.2; }
     if(state==='point') { arms[1].shoulder.rotation.x=-1.15; arms[1].elbow.rotation.x=-.12; }
     if(state==='gashing') { const hit=Math.sin(Math.min(1,progress)*Math.PI); arms[0].shoulder.rotation.x=-1.05-hit*.35; arms[1].shoulder.rotation.x=-1.05-hit*.35; arms[0].elbow.rotation.x=-.3; arms[1].elbow.rotation.x=-.3; rootBody.rotation.x=-.08+hit*.1; }
-    rootBody.position.y=(moving?Math.abs(Math.sin(time*stride))*.035:Math.sin(time*1.65)*.012);
-    rootBody.rotation.z=moving?Math.sin(time*3.4)*.018:Math.sin(time*.7)*.006;
+    // Keep the torso/head alive with subtle motion without visible vertical camera jitter.
+    rootBody.position.y=(moving?Math.abs(Math.sin(time*stride))*.008:Math.sin(time*1.35)*.003);
+    rootBody.rotation.z=moving?Math.sin(time*3.4)*.012:Math.sin(time*.7)*.002;
     head.rotation.y=state==='lookout'?Math.sin(time*.75)*.48:(moving?Math.sin(time*1.7)*.025:Math.sin(time*.8)*.035);
     head.rotation.x=Math.sin(time*1.15)*.012;
   };
@@ -345,356 +349,14 @@ function createProceduralCharacter(type = 'pirate') {
 // ========================================
 
 function createLuffyMesh() {
-  const root = new THREE.Group();
-  const fallback = createProceduralCharacter('luffy');
-
-  root.add(fallback);
-  root.userData.loaded = false;
-  root.userData.loadFailed = false;
-
-  const manager = new THREE.LoadingManager();
-
-  manager.setURLModifier((url) => {
-    return url.replace(/\/textures\//g, '/texture/');
-  });
-
-  const loader = new GLTFLoader(manager);
-
-  let mixer = null;
-  let previousTime = null;
-
-  const bones = {};
-
-  const X_AXIS = new THREE.Vector3(1, 0, 0);
-  const Y_AXIS = new THREE.Vector3(0, 1, 0);
-  const Z_AXIS = new THREE.Vector3(0, 0, 1);
-
-  function findBone(model, pattern) {
-    let found = null;
-
-    model.traverse((object) => {
-      if (object.isBone && pattern.test(object.name)) {
-        found = object;
-      }
-    });
-
-    return found;
-  }
-
-  function saveBone(bone) {
-    if (!bone) return null;
-
-    return {
-      bone,
-      original: bone.quaternion.clone()
-    };
-  }
-
-  function rotateBone(saved, axis, amount) {
-    if (!saved) return;
-
-    const offset = new THREE.Quaternion()
-      .setFromAxisAngle(axis, amount);
-
-    saved.bone.quaternion
-      .copy(saved.original)
-      .multiply(offset);
-  }
-
-  // ========================================
-  // FIND ANIMATION BONES
-  // ========================================
-
-  function setupBones(model) {
-    bones.leftThigh = saveBone(findBone(model, /thigh\.L_/i));
-    bones.rightThigh = saveBone(findBone(model, /thigh\.R_/i));
-
-    bones.leftKnee = saveBone(findBone(model, /knee\.L_/i));
-    bones.rightKnee = saveBone(findBone(model, /knee\.R_/i));
-
-    bones.leftShoulder = saveBone(findBone(model, /shoulder 1\.L_/i));
-    bones.rightShoulder = saveBone(findBone(model, /shoulder 1\.R_/i));
-
-    bones.leftElbow = saveBone(findBone(model, /elbow\.L_/i));
-    bones.rightElbow = saveBone(findBone(model, /elbow\.R_/i));
-
-    bones.leftAnkle = saveBone(findBone(model, /ankle\.L_431/i));
-    bones.rightAnkle = saveBone(findBone(model, /ankle\.R_442/i));
-
-    bones.leftToe = saveBone(findBone(model, /toes\.L_433/i));
-    bones.rightToe = saveBone(findBone(model, /toes\.R_444/i));
-
-    bones.spine = saveBone(findBone(model, /spine upper_/i));
-
-    const found = Object.keys(bones).filter(
-      key => bones[key] !== null
-    );
-
-    console.log('LUFFY ANIMATION BONES FOUND:', found);
-    console.log('LUFFY ANIMATION BONE COUNT:', found.length);
-    const coreRig=['leftThigh','rightThigh','leftShoulder','rightShoulder'];
-    root.userData.rigReady = found.length >= 8 && coreRig.every(key=>bones[key]!==null);
-
-    for (const [name, bone] of Object.entries(bones)) {
-      if (!bone) {
-        console.warn('Missing Luffy bone:', name);
-      }
-    }
-  }
-
-  // ========================================
-  // WALKING AND ACTION ANIMATION
-  // ========================================
-
-  function animateSkeleton(time, state, speed, progress) {
-    const moving = state === 'walk' || state === 'run';
-    const running = state === 'run';
-
-    const stride = running ? 11 : 8;
-    const phase = time * stride;
-
-    const leftPhase = Math.sin(phase);
-    const rightPhase = Math.sin(phase + Math.PI);
-
-    const strength = moving
-      ? (running ? 0.65 : 0.48)
-      : 0;
-
-    // Legs swing around their measured local Z axes.
-    rotateBone(
-      bones.leftThigh,
-      Z_AXIS,
-      -leftPhase * strength
-    );
-
-    rotateBone(
-      bones.rightThigh,
-      Z_AXIS,
-      -rightPhase * strength
-    );
-
-    // Knees bend during the lifting part of each step.
-    const kneeStrength = running ? 0.95 : 0.75;
-
-    const leftKnee = moving
-      ? Math.max(0, Math.cos(phase)) * kneeStrength
-      : 0;
-
-    const rightKnee = moving
-      ? Math.max(0, Math.cos(phase + Math.PI)) * kneeStrength
-      : 0;
-
-    rotateBone(bones.leftKnee, Z_AXIS, leftKnee);
-    rotateBone(bones.rightKnee, Z_AXIS, rightKnee);
-
-    // Ankle movement follows the knee bend.
-    rotateBone(
-      bones.leftAnkle,
-      Z_AXIS,
-      -leftKnee * 0.3
-    );
-
-    rotateBone(
-      bones.rightAnkle,
-      Z_AXIS,
-      -rightKnee * 0.3
-    );
-
-    rotateBone(
-      bones.leftToe,
-      Z_AXIS,
-      moving ? Math.max(0, leftPhase) * 0.12 : 0
-    );
-
-    rotateBone(
-      bones.rightToe,
-      Z_AXIS,
-      moving ? Math.max(0, rightPhase) * 0.12 : 0
-    );
-
-    // Lower the arms from the original T-pose.
-    // Both shoulders use their measured local Y axis.
-    const armBase = 1.05;
-    const armSwing = moving ? leftPhase * 0.16 : 0;
-
-    rotateBone(
-      bones.leftShoulder,
-      Y_AXIS,
-      armBase + armSwing
-    );
-
-    rotateBone(
-      bones.rightShoulder,
-      Y_AXIS,
-      armBase - armSwing
-    );
-
-    rotateBone(
-      bones.leftElbow,
-      X_AXIS,
-      moving ? 0.12 : 0
-    );
-
-    rotateBone(
-      bones.rightElbow,
-      X_AXIS,
-      moving ? 0.12 : 0
-    );
-
-    rotateBone(
-      bones.spine,
-      X_AXIS,
-      moving ? -0.04 : 0
-    );
-
-    // Jump pose.
-    if (state === 'jump') {
-      rotateBone(bones.leftThigh, Z_AXIS, -0.45);
-      rotateBone(bones.rightThigh, Z_AXIS, -0.45);
-
-      rotateBone(bones.leftKnee, Z_AXIS, 0.85);
-      rotateBone(bones.rightKnee, Z_AXIS, 0.85);
-    }
-
-    // Pistol pose.
-    if (state === 'pistol') {
-      const punch = Math.sin(
-        Math.PI * Math.min(1, progress)
-      );
-
-      rotateBone(
-        bones.rightShoulder,
-        Y_AXIS,
-        armBase + 0.8 * punch
-      );
-
-      rotateBone(
-        bones.rightElbow,
-        X_AXIS,
-        -0.25 * punch
-      );
-    }
-
-    // Gatling pose.
-    if (state === 'gatling') {
-      const rapid = Math.sin(time * 35);
-
-      rotateBone(
-        bones.leftShoulder,
-        Y_AXIS,
-        armBase + rapid * 0.45
-      );
-
-      rotateBone(
-        bones.rightShoulder,
-        Y_AXIS,
-        armBase - rapid * 0.45
-      );
-    }
-    if (state === 'gashing') {
-      const impact = Math.sin(Math.PI * Math.min(1,progress));
-      rotateBone(bones.leftShoulder,Y_AXIS,armBase+0.75+impact*.3);
-      rotateBone(bones.rightShoulder,Y_AXIS,armBase+0.75+impact*.3);
-      rotateBone(bones.leftElbow,X_AXIS,-.28);
-      rotateBone(bones.rightElbow,X_AXIS,-.28);
-      rotateBone(bones.spine,X_AXIS,-.12+impact*.08);
-    }
-  }
-
-  // ========================================
-  // ANIMATION UPDATE
-  // ========================================
-
-  root.userData.animate = (
-    time = 0,
-    speed = 0,
-    state = 'idle',
-    progress = 0
-  ) => {
-    if (!root.userData.loaded) {
-      fallback.userData.animate?.(time, speed, state, progress);
-      return;
-    }
-
-    if (mixer) {
-      const delta = previousTime === null
-        ? 0
-        : THREE.MathUtils.clamp(time - previousTime, 0, 0.05);
-
-      mixer.update(delta);
-      previousTime = time;
-    }
-
-    animateSkeleton(time, state, speed, progress);
-  };
-
-  // ========================================
-  // LOAD LUFFY GLTF
-  // ========================================
-
-  loader.load(
-    './model/Luffy/scene.gltf',
-
-    (gltf) => {
-      const model = gltf.scene;
-
-      const bounds = new THREE.Box3().setFromObject(model);
-      const size = bounds.getSize(new THREE.Vector3());
-      const center = bounds.getCenter(new THREE.Vector3());
-
-      const scale = 2.8 / (size.y || 1);
-
-      model.scale.setScalar(scale);
-
-      model.position.set(
-        -center.x * scale,
-        -bounds.min.y * scale,
-        -center.z * scale
-      );
-
-      model.traverse((object) => {
-        if (object.isMesh) {
-          object.castShadow = true;
-          object.receiveShadow = true;
-        }
-      });
-
-      setupBones(model);
-      if(!root.userData.rigReady){
-        root.userData.loadFailed=true;
-        console.warn('Luffy GLTF rig is incomplete; keeping the animated character fallback instead of displaying a T-pose.');
-        return;
-      }
-
-      root.remove(fallback);
-      root.add(model);
-
-      root.userData.loaded = true;
-
-      if (gltf.animations && gltf.animations.length > 0) {
-        mixer = new THREE.AnimationMixer(model);
-
-        const blink = gltf.animations.find(
-          animation => /blink/i.test(animation.name)
-        );
-
-        if (blink) {
-          mixer.clipAction(blink).play();
-        }
-      }
-
-      console.log('Luffy model and skeleton loaded');
-    },
-
-    undefined,
-
-    (error) => {
-      root.userData.loadFailed = true;
-      console.error('Luffy model failed to load:', error);
-    }
-  );
-
-  return root;
+  // The repository contains the original Blender project, but not a browser-ready
+  // GLB/GLTF export. Use the detailed articulated Three.js version as the runtime
+  // character instead of requesting a missing ./model/Luffy/scene.gltf file.
+  const luffy = createProceduralCharacter('luffy');
+  luffy.userData.loaded = true;
+  luffy.userData.source = 'procedural-runtime';
+  luffy.userData.animationRig = 'articulated';
+  return luffy;
 }
 
 // ========================================

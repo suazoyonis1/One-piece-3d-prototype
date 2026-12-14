@@ -170,23 +170,24 @@ export class World {
     this.clouds = [];
     this.buildingColliders = [];
     this.doorObjects = [];
+    this.dockColliders = [];
 
     // Sky
     this.scene.background = new THREE.Color(0x83d2ee);
-    this.scene.fog = new THREE.FogExp2(0xb4e3e8, 0.00038);
+    this.scene.fog = new THREE.FogExp2(0xb4e3e8, 0.00031);
     this.createAtmosphereSky();
 
     // Natural lighting
     const ambient = new THREE.HemisphereLight(
       0xd7f3ff,
-      0x647b58,
-      2.15
+      0x71846a,
+      2.45
     );
 
     this.ambientLight = ambient;
     this.scene.add(ambient);
 
-    const sun = new THREE.DirectionalLight(0xffedc7, 3.45);
+    const sun = new THREE.DirectionalLight(0xffedc7, 3.8);
 
     sun.position.set(120, 180, 100);
     sun.castShadow = true;
@@ -207,7 +208,7 @@ export class World {
     this.dayFog = new THREE.Color(0xb4e3e8);
     this.nightFog = new THREE.Color(0x263653);
     this.scene.add(sun);
-    this.moonLight = new THREE.DirectionalLight(0x9db8df, .22);
+    this.moonLight = new THREE.DirectionalLight(0x9db8df, .26);
     this.moonLight.position.set(-100,120,-80);
     this.scene.add(this.moonLight);
 
@@ -241,7 +242,7 @@ export class World {
       })
     );
 
-    this.oceanMesh.receiveShadow = true;
+    this.oceanMesh.receiveShadow = false;
     this.oceanMaterial = this.oceanMesh.material;
     this.dayWaterTint=new THREE.Color(0xffffff);this.nightWaterTint=new THREE.Color(0x536b80);
     this.oceanMesh.frustumCulled = false;
@@ -442,6 +443,7 @@ export class World {
     }
     harbor.position.set(-92,groundY,-548);
     this.scene.add(harbor);
+    this.dockColliders.push({ name:'Loguetown Harbor', x:-92, z:-548, halfX:6, halfZ:17, groundY });
   }
 
   createReverseMountain() {
@@ -513,6 +515,9 @@ export class World {
       cache.add(lock);
 
       cache.position.copy(data.position);
+      const cacheIsland = this.getIslandAt(cache.position);
+      const cacheGround = this.getGroundHeightAt(cache.position, cacheIsland);
+      if (Number.isFinite(cacheGround)) cache.position.y = cacheGround;
       cache.userData = { ...data, opened: false, lidPivot };
       cache.traverse(object => {
         if (object.isMesh) { object.castShadow = true; object.receiveShadow = true; }
@@ -541,22 +546,73 @@ export class World {
       roughness: 0.91
     });
 
+    const islandTopRadius = id === 'foosha' ? radius - 9 : radius;
     const island = new THREE.Mesh(
-      new THREE.CylinderGeometry(
-        radius,
-        radius + 7,
-        groundY * 2,
-        96,
-        2
-      ),
+      new THREE.CylinderGeometry(islandTopRadius, radius + 7, groundY * 2, 96, 2),
       material
     );
 
     island.position.set(center.x, 0, center.z);
     island.receiveShadow = true;
     island.castShadow = true;
-
     this.scene.add(island);
+
+    // Foosha is the starting area shown most often on mobile. Keep its village
+    // streets level, but roll the outer green into a soft sandy beach and low hills.
+    if (id === 'foosha') {
+      this.fooshaTerrainHeight = (x, z) => {
+        const dx = x - center.x, dz = z - center.z;
+        const radial = Math.hypot(dx, dz);
+        if (radial > radius) return 0.18;
+        const beach = THREE.MathUtils.smoothstep(radius - radial, 0, 10);
+        const base = THREE.MathUtils.lerp(0.28, groundY, beach);
+        if (isTownOrPathZone(x, z)) return groundY;
+        const westHill = 1.35 * Math.exp(-(((x+24)*(x+24))/250 + ((z-7)*(z-7))/430));
+        const eastHill = 1.05 * Math.exp(-(((x-25)*(x-25))/320 + ((z+19)*(z+19))/380));
+        const inlandRoll = .28 * Math.sin(x*.12) * Math.cos(z*.1) * beach;
+        return base + (westHill + eastHill + inlandRoll) * beach;
+      };
+
+      const radialSegments = 20, angularSegments = 128;
+      const vertices = [], colors = [], uvs = [], indices = [];
+      const sand = new THREE.Color(0xd5c19a), grass = new THREE.Color(0x91a96c);
+      for (let ring = 0; ring <= radialSegments; ring++) {
+        const r = radius * ring / radialSegments;
+        for (let slice = 0; slice <= angularSegments; slice++) {
+          const angle = slice / angularSegments * Math.PI * 2;
+          const x = Math.cos(angle) * r, z = Math.sin(angle) * r;
+          const height = this.fooshaTerrainHeight(center.x + x, center.z + z);
+          vertices.push(x, height - groundY, z);
+          uvs.push((x / radius + 1) * .5, (z / radius + 1) * .5);
+          const tint = grass.clone().lerp(sand, 1 - THREE.MathUtils.smoothstep(radius - r, 1, 11));
+          colors.push(tint.r, tint.g, tint.b);
+        }
+      }
+      for (let ring = 0; ring < radialSegments; ring++) {
+        for (let slice = 0; slice < angularSegments; slice++) {
+          const a = ring * (angularSegments + 1) + slice;
+          const b = a + angularSegments + 1;
+          // Counter-clockwise from above so the beach surface faces the camera.
+          indices.push(a, a + 1, b, b, a + 1, b + 1);
+        }
+      }
+      const terrainGeometry = new THREE.BufferGeometry();
+      terrainGeometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+      terrainGeometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      terrainGeometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      terrainGeometry.setIndex(indices);
+      terrainGeometry.computeVertexNormals();
+      const terrainMaterial = new THREE.MeshStandardMaterial({
+        map: texture, bumpMap: texture, bumpScale: .12,
+        vertexColors: true, roughness: .96
+      });
+      const terrainSurface = new THREE.Mesh(terrainGeometry, terrainMaterial);
+      terrainSurface.position.set(center.x, groundY, center.z);
+      terrainSurface.receiveShadow = true;
+      terrainSurface.castShadow = false;
+      this.scene.add(terrainSurface);
+      this.fooshaTerrainMesh = terrainSurface;
+    }
 
     // Soft sandy shoreline gives each island a readable edge against the sea.
     const shoreline = new THREE.Mesh(
@@ -569,12 +625,12 @@ export class World {
       })
     );
     shoreline.rotation.x = -Math.PI / 2;
-    shoreline.position.set(center.x, groundY + 0.09, center.z);
+    shoreline.position.set(center.x, id === 'foosha' ? 0.38 : groundY + 0.09, center.z);
     shoreline.receiveShadow = true;
     this.scene.add(shoreline);
     this.foamRings ||= [];
     const foam=new THREE.Mesh(new THREE.TorusGeometry(radius*1.012,.48,5,144),new THREE.MeshBasicMaterial({color:0xd9f3e8,transparent:true,opacity:.18,depthWrite:false}));
-    foam.rotation.x=-Math.PI/2;foam.position.set(center.x,groundY+.12,center.z);this.scene.add(foam);this.foamRings.push(foam);
+    foam.rotation.x=-Math.PI/2;foam.position.set(center.x,id === 'foosha' ? .46 : groundY+.12,center.z);this.scene.add(foam);this.foamRings.push(foam);
 
     this.islands.push({
       id,
@@ -653,7 +709,8 @@ export class World {
         }
         this.windFoliage.push({object:crown,phase:Math.random()*6.28,amount:.018});
       }
-      tree.position.set(x,groundY,z);tree.rotation.y=Math.random()*Math.PI*2;this.scene.add(tree);
+      const treeGround = this.getGroundHeightAt(new THREE.Vector3(x,0,z)) ?? groundY;
+      tree.position.set(x,treeGround,z);tree.rotation.y=Math.random()*Math.PI*2;this.scene.add(tree);
     }
 
     // Broken rock clusters, grass tufts and fern-like ground cover add height variation.
@@ -667,7 +724,8 @@ export class World {
       for(let k=0;k<rockPos.count;k++){const n=1+.075*Math.sin(rockPos.getX(k)*7.3+i)*Math.cos(rockPos.getZ(k)*6.1-i*.4);rockPos.setXYZ(k,rockPos.getX(k)*n,rockPos.getY(k)*n,rockPos.getZ(k)*n);}
       rockGeo.computeVertexNormals();
       const rock=new THREE.Mesh(rockGeo,rockMaterials[i%rockMaterials.length]);
-      rock.position.set(rockX,groundY+sz*.28,rockZ);
+      const rockGround = this.getGroundHeightAt(new THREE.Vector3(rockX,0,rockZ)) ?? groundY;
+      rock.position.set(rockX,rockGround+sz*.28,rockZ);
       rock.scale.set(1.2,.62,.9);rock.rotation.set(Math.random(),Math.random(),Math.random());rock.castShadow=true;rock.receiveShadow=true;this.scene.add(rock);
     }
     const earthMat=new THREE.MeshStandardMaterial({map:grassTexture,bumpMap:grassTexture,bumpScale:.11,color:0x8ab36a,roughness:1});
@@ -676,7 +734,8 @@ export class World {
       const moundX=center.x+Math.cos(a)*d, moundZ=center.z+Math.sin(a)*d;
       if (isTownOrPathZone(moundX, moundZ)) continue;
       const mound=new THREE.Mesh(new THREE.SphereGeometry(1,20,14),earthMat);
-      mound.position.set(moundX,groundY-.12,moundZ);
+      const moundGround = this.getGroundHeightAt(new THREE.Vector3(moundX,0,moundZ)) ?? groundY;
+      mound.position.set(moundX,moundGround-.12,moundZ);
       mound.scale.set(3.2+Math.random()*3.5,.28+Math.random()*.22,2.8+Math.random()*3.2);
       mound.rotation.y=Math.random()*Math.PI;mound.receiveShadow=true;this.scene.add(mound);
     }
@@ -688,7 +747,8 @@ export class World {
         const blade=new THREE.Mesh(new THREE.ConeGeometry(.075,.48+Math.random()*.35,5),leafMats[(i+j)%leafMats.length]);
         blade.position.set((Math.random()-.5)*.24,.2, (Math.random()-.5)*.24);blade.rotation.z=(Math.random()-.5)*.65;blade.rotation.x=(Math.random()-.5)*.45;tuft.add(blade);
       }
-      tuft.position.set(x,groundY+.02,z);this.scene.add(tuft);
+      const tuftGround = this.getGroundHeightAt(new THREE.Vector3(x,0,z)) ?? groundY;
+      tuft.position.set(x,tuftGround+.02,z);this.scene.add(tuft);
     }
 
     // Bushes with varied clumps rather than uniform green spheres.
@@ -701,7 +761,8 @@ export class World {
         const blob=new THREE.Mesh(new THREE.IcosahedronGeometry(.78+Math.random()*.25,1),leafMats[(i+j)%leafMats.length]);
         blob.position.set((j-1)*.55,Math.random()*.22,Math.sin(j*2)*.28);blob.scale.set(1,.72,.9);blob.castShadow=true;bush.add(blob);
       }
-      bush.position.set(x,groundY+.42,z);this.scene.add(bush);
+      const bushGround = this.getGroundHeightAt(new THREE.Vector3(x,0,z)) ?? groundY;
+      bush.position.set(x,bushGround+.42,z);this.scene.add(bush);
     }
 
     // Flowers
@@ -766,7 +827,8 @@ export class World {
       centerDot.position.y = 0.59;
       flower.add(centerDot);
 
-      flower.position.set(flowerX, groundY, flowerZ);
+      const flowerGround = this.getGroundHeightAt(new THREE.Vector3(flowerX,0,flowerZ)) ?? groundY;
+      flower.position.set(flowerX, flowerGround, flowerZ);
 
       this.scene.add(flower);
     }
@@ -786,7 +848,9 @@ export class World {
     );
 
     beach.rotation.x = -Math.PI / 2;
-    beach.position.y = groundY + 0.08;
+    // This decorative sand band now sits on the low sloping shoreline instead
+    // of floating at the village plateau height.
+    beach.position.y = 0.78;
     beach.receiveShadow = true;
     this.scene.add(beach);
 
@@ -1101,6 +1165,7 @@ for (const endZ of [-depth / 2 - 0.12, depth / 2 + 0.12]) {
 
     dock.position.set(5, 2.5, 40);
     this.scene.add(dock);
+    this.dockColliders.push({ name:'Foosha Village Pier', x:5, z:40, halfX:4.5, halfZ:17.5, groundY:2.75 });
   }
 
   createVillageProps() {
@@ -1410,6 +1475,8 @@ for (const endZ of [-depth / 2 - 0.12, depth / 2 + 0.12]) {
     if (!pos || !this.islands) return null;
 
     for (const island of this.islands) {
+      // The Dawn mainland mesh has a cutout around the distinct Foosha starting island.
+      if (island.id === 'dawn-mainland' && Math.hypot(pos.x, pos.z) < 50) continue;
       if (island.polygon?.length) {
         let inside = false;
         const polygon = island.polygon;
@@ -1433,12 +1500,40 @@ for (const endZ of [-depth / 2 - 0.12, depth / 2 + 0.12]) {
     return null;
   }
 
-  getDockGroundAt(pos) {
-    if (!pos) return null;
-    return Math.abs(pos.x - 5) <= 4.8 && pos.z >= 22.5 && pos.z <= 57.5 ? 2.75 : null;
+  getGroundHeightAt(pos, island = this.getIslandAt(pos)) {
+    if (!pos || !island) return null;
+    if (island.id === 'dawn-mainland' && typeof this.dawnTerrainHeight === 'function') {
+      return this.dawnTerrainHeight(pos.x, pos.z);
+    }
+    if (island.id === 'foosha' && typeof this.fooshaTerrainHeight === 'function') {
+      return this.fooshaTerrainHeight(pos.x, pos.z);
+    }
+    return island.groundY ?? 0.2;
   }
 
-  getShoreGroundAt(pos, maxWadeDistance = 8) {
+  getDockGroundAt(pos) {
+    if (!pos) return null;
+    const dock = (this.dockColliders || []).find(d =>
+      Math.abs(pos.x - d.x) <= d.halfX && Math.abs(pos.z - d.z) <= d.halfZ
+    );
+    return dock ? dock.groundY : null;
+  }
+
+  getDockLanding(pos, approachRange = 20) {
+    if (!pos) return null;
+    let best = null;
+    for (const dock of this.dockColliders || []) {
+      const x = THREE.MathUtils.clamp(pos.x, dock.x - dock.halfX + .8, dock.x + dock.halfX - .8);
+      const z = THREE.MathUtils.clamp(pos.z, dock.z - dock.halfZ + .8, dock.z + dock.halfZ - .8);
+      const distance = Math.hypot(pos.x - x, pos.z - z);
+      if (distance <= approachRange && (!best || distance < best.distance)) {
+        best = { position: new THREE.Vector3(x, dock.groundY, z), groundY: dock.groundY, distance, name: dock.name };
+      }
+    }
+    return best;
+  }
+
+  getShoreGroundAt(pos, maxWadeDistance = 24) {
     if (!pos) return null;
 
     // Foosha's pier is a walkable continuation of the beach.
@@ -1465,9 +1560,10 @@ for (const endZ of [-depth / 2 - 0.12, depth / 2 + 0.12]) {
       // getIslandAt() already handles actual land; this is only the shallow-water apron.
       if (edgeDistance >= 0 && edgeDistance <= maxWadeDistance && (!best || edgeDistance < best.distance)) {
         const blend = edgeDistance / maxWadeDistance;
+        const shoreBase = ['dawn-mainland','foosha'].includes(island.id) ? 0.28 : (island.groundY ?? 0.2);
         best = {
           distance: edgeDistance,
-          height: THREE.MathUtils.lerp(island.groundY ?? 0.2, 0.15, blend)
+          height: THREE.MathUtils.lerp(shoreBase, 0.12, blend)
         };
       }
     }
@@ -1501,7 +1597,14 @@ for (const endZ of [-depth / 2 - 0.12, depth / 2 + 0.12]) {
       this.moonDisc.visible=smoothDay<.68;
       this.stars.material.opacity=THREE.MathUtils.clamp((.58-smoothDay)*1.65,0,.9);
       this.stars.rotation.y=this.waterTime*.0018;
-      if(this.oceanMaterial?.bumpMap){this.oceanMaterial.bumpMap.offset.x=this.waterTime*.0035;this.oceanMaterial.bumpMap.offset.y=-this.waterTime*.0021;}
+      if(this.oceanMaterial?.bumpMap){
+        this.oceanMaterial.bumpMap.offset.x=this.waterTime*.0048;
+        this.oceanMaterial.bumpMap.offset.y=-this.waterTime*.0031;
+        if (this.oceanMaterial.map) {
+          this.oceanMaterial.map.offset.x = -this.waterTime * .0017;
+          this.oceanMaterial.map.offset.y = this.waterTime * .0011;
+        }
+      }
     }
     this.scene.background.copy(this.nightSky).lerp(this.daySky, smoothDay);
     this.scene.fog.color.copy(this.nightFog).lerp(this.dayFog, smoothDay);
@@ -1529,10 +1632,11 @@ for (const endZ of [-depth / 2 - 0.12, depth / 2 + 0.12]) {
       const z = this.waterPositions[i * 3 + 2];
 
       const wave =
-        Math.sin(x * 0.018 + z * .009 + this.waterTime * 1.05) * .43 +
-        Math.cos(z * 0.026 - x * .006 + this.waterTime * .78) * .27 +
-        Math.sin((x + z) * .047 + this.waterTime * 1.7) * .11 +
-        Math.cos((x - z) * .071 - this.waterTime * 1.3) * .055;
+        Math.sin(x * 0.014 + z * .008 + this.waterTime * .82) * .52 +
+        Math.cos(z * 0.021 - x * .009 + this.waterTime * .66) * .31 +
+        Math.sin((x + z) * .038 + this.waterTime * 1.28) * .15 +
+        Math.cos((x - z) * .063 - this.waterTime * 1.05) * .075 +
+        Math.sin(x * .11 + z * .074 + this.waterTime * 2.1) * .025;
 
       positions.array[i * 3 + 1] =
         this.waterPositions[i * 3 + 1] + wave;
@@ -1541,13 +1645,14 @@ for (const endZ of [-depth / 2 - 0.12, depth / 2 + 0.12]) {
     positions.needsUpdate = true;
 
     // Recalculate ocean normals less frequently
-    if (Math.floor(this.waterTime * 10) !==
-        Math.floor((this.waterTime - dt) * 10)) {
+    if (Math.floor(this.waterTime * 14) !==
+        Math.floor((this.waterTime - dt) * 14)) {
       this.oceanMesh.geometry.computeVertexNormals();
     }
 
     this.windFoliage?.forEach(item=>{item.object.rotation.z=Math.sin(this.waterTime*.8+item.phase)*item.amount;item.object.rotation.x=Math.cos(this.waterTime*.63+item.phase)*item.amount*.65;});
     this.foamRings?.forEach((ring,i)=>{ring.material.opacity=.13+.055*(.5+.5*Math.sin(this.waterTime*1.35+i));ring.rotation.z=Math.sin(this.waterTime*.22+i)*.012;});
+    if (this.mainlandFoam) this.mainlandFoam.material.opacity = .25 + .11 * (.5 + .5 * Math.sin(this.waterTime * 1.4));
     this.seabirds?.forEach(bird=>{
       const d=bird.userData;const phase=this.waterTime*d.speed+d.phase;
       bird.position.set(d.centerX+Math.cos(phase)*d.radius,d.altitude+Math.sin(phase*2.1)*2.1,d.centerZ+Math.sin(phase)*d.radius);

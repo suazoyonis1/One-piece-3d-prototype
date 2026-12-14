@@ -45,3 +45,22 @@ The existing character, quests, enemies, ship, island and minimap code remain th
 - The Foosha pier is recognized as walkable ground, with an 8-unit shallow-water wading apron that slopes toward the sea. Beyond that safe depth, the player returns to the last safe shoreline position.
 
 - The Foosha dock is prioritized over the overlapping Dawn mainland polygon for both player ground height and disembark placement; the boat collision exemption covers that same pier corridor.
+
+
+## V10 terrain, ocean, character and travel pass
+- Dawn Island's mainland mesh is now subdivided and displaced using a deterministic terrain-height function: the coastline rises from a sandy low shore into rolling foothills and a Mount Colubo ridge.
+- The exact Dawn terrain-height function is shared with player grounding and imported grass/rock/forest/mountain placement, reducing floating props and mismatched walkable heights.
+- A mainland shoreline foam line follows the actual island outline and pulses subtly; the existing multi-frequency animated ocean waves, moving surface textures and reflections are retained and strengthened.
+- Ambient/hemisphere and sunlight fill were increased, distance fog was softened, and the camera FOV/follow distance were widened. Sailing camera framing uses the stable ship deck datum rather than the boat's bobbing render position.
+- The missing browser GLTF request for Luffy was removed. The game now uses its detailed articulated procedural Luffy model (straw hat, red vest, facial features, layered clothing and animation) without a guaranteed 404. The Blender source remains in the repository but still needs an exported GLB/GLTF to use that exact source mesh.
+- Boat travel now has an additional collision buffer around the Foosha pier deck as well as island shoreline checks; disembarking uses the shared terrain height.
+- Validation: source-level checks only. A live GitHub Pages WebGL playtest, device performance test, and visual inspection of every external GLTF asset are still required.
+
+- Terrain vertex colors now blend a sandy low shoreline into olive grass and exposed rocky highlands; the mesh is sufficiently subdivided for the shared height function to create contoured relief.
+- NPCs and enemies now resample the same world ground-height function after movement, so characters on Mount Colubo follow the raised terrain rather than hovering at the old flat-world height.
+- Dock collision and landing are data-driven for both Foosha Village Pier and Loguetown Harbor; the ship keeps a narrow approach corridor to each dock and disembarks onto the nearest deck.
+
+- Treasure caches now use the same island ground-height query as the player and NPCs, including the raised Mount Colubo terrain.
+- Procedural character animation resets temporary attack/gesture offsets each frame so idle and locomotion poses do not inherit stale arm or torso rotations.
+- The shoreline apron now supports up to 24 units of gradual shallow-water movement; Dawn mainland transitions begin at the same low beach datum as the displaced terrain, avoiding a sudden height step at the coast.
+- Foosha Village now has a contoured radial terrain surface too: the village streets remain level while the outer island transitions into a sandy shoreline and low grassy hills. Foliage, rocks, tufts, bushes and flowers on the island are positioned using that same ground-height function.
