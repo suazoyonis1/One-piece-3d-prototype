@@ -21,6 +21,7 @@ function distanceToSegment(x, z, ax, az, bx, bz) {
 function signedShoreDistance(position, island) {
   // Keep the Foosha pier corridor open across both overlapping island shapes.
   if (Math.abs(position.x - 5) < 7.2 && position.z > 20 && position.z < 64) return Infinity;
+  if (island.id === 'dawn-mainland' && Math.hypot(position.x, position.z) < 50) return Infinity;
   if (island.id === 'logue' && Math.abs(position.x + 92) < 9 && position.z > -578 && position.z < -515) return Infinity;
   if (island.polygon?.length) {
     const polygon = island.polygon;
