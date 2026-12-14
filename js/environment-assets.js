@@ -122,7 +122,9 @@ export async function loadEnvironmentAssets(world) {
       const worldX = anchor.x + placement.x;
       const worldZ = anchor.z + placement.z + 75;
       const groundY = world.getGroundHeightAt?.(new THREE.Vector3(worldX, 0, worldZ), dawn) ?? anchorY;
-      grove.position.set(worldX, groundY, worldZ);
+      grove.position.x += worldX;
+      grove.position.y += groundY;
+      grove.position.z += worldZ;
       grove.rotation.y = placement.rotation;
       grove.traverse((object) => {
         if (!object.isMesh) return;
