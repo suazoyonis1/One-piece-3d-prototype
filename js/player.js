@@ -448,6 +448,19 @@ export class PlayerController {
       return;
     }
 
+    const dockY = world.getDockGroundAt?.(this.mesh.position);
+    if (Number.isFinite(dockY)) {
+      if (this.mesh.position.y <= dockY) {
+        this.mesh.position.y = dockY;
+        this.velocity.y = 0;
+        this.isGrounded = true;
+        this.lastSafePosition.copy(this.mesh.position);
+      } else {
+        this.isGrounded = false;
+      }
+      return;
+    }
+
     const island = world.getIslandAt(this.mesh.position);
 
     // Allow the player to walk down the Foosha pier and wade through a shallow
