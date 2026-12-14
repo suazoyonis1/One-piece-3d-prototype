@@ -1,7 +1,7 @@
 
 import * as THREE from 'three';
 // Versioned module URL forces browsers to fetch the latest world code after GitHub Pages deploys.
-import { World } from './world.js?v=19';
+import { World } from './world.js?v=23';
 import { PlayerController } from './player.js';
 import { PirateShip } from './ship.js';
 import { spawnWorldEntities, Enemy } from './entities.js';
