@@ -76,6 +76,67 @@ function sampleIslandSites(dawn,count,salt) {
   return sites;
 }
 
+function createUprightTree(seed) {
+  // Build the trunk and canopy directly in Three.js Y-up coordinates.
+  // This avoids inherited GLTF node rotations that caused sideways trees.
+  const tree = new THREE.Group();
+  const height = 7.2 + seeded(seed, 71) * 5.4;
+  const crownRadius = 2.0 + seeded(seed, 73) * 1.8;
+  const trunkHeight = height * (0.48 + seeded(seed, 79) * 0.12);
+  const trunkRadius = 0.24 + seeded(seed, 83) * 0.18;
+  const bark = new THREE.MeshStandardMaterial({ color: [0x65432d,0x765039,0x5b3c2b][seed%3], roughness: 1 });
+  const leaves = [
+    new THREE.MeshStandardMaterial({ color: 0x315d35, roughness: 1 }),
+    new THREE.MeshStandardMaterial({ color: 0x426f3c, roughness: 1 }),
+    new THREE.MeshStandardMaterial({ color: 0x597d43, roughness: 1 }),
+    new THREE.MeshStandardMaterial({ color: 0x284c31, roughness: 1 })
+  ];
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(trunkRadius*.72,trunkRadius,trunkHeight,7),bark);
+  trunk.position.y=trunkHeight/2;
+  trunk.castShadow=true; trunk.receiveShadow=true; tree.add(trunk);
+  const canopyBase=trunkHeight*.72;
+  const broadleaf=seeded(seed,89)>.36;
+  if (broadleaf) {
+    const layers=2+(seed%3);
+    for(let j=0;j<layers;j++){
+      const radius=crownRadius*(1-j*.13);
+      const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(radius*(.82+seeded(seed+j,97)*.22),1),leaves[(seed+j)%leaves.length]);
+      crown.position.set((seeded(seed+j,101)-.5)*.7,canopyBase+j*height*.105,(seeded(seed+j,103)-.5)*.7);
+      crown.scale.set(1,0.82+seeded(seed+j,107)*.25,1);
+      crown.castShadow=true;crown.receiveShadow=true;tree.add(crown);
+    }
+  } else {
+    for(let j=0;j<3;j++){
+      const cone=new THREE.Mesh(new THREE.ConeGeometry(crownRadius*(1-j*.25),height*.43,7),leaves[(seed+j)%leaves.length]);
+      cone.position.y=canopyBase+j*height*.16;
+      cone.castShadow=true;cone.receiveShadow=true;tree.add(cone);
+    }
+  }
+  tree.userData.forestHeight=height;
+  return tree;
+}
+function sampleForestSites(dawn) {
+  // Several overlapping groves create a continuous forest mass, not evenly
+  // scattered decorative trees across the entire island.
+  const groves=[[-164,-245,38,34],[-112,-292,42,38],[-48,-316,45,34],[28,-300,48,40],[104,-275,42,38],[166,-232,34,32],[-8,-224,34,26]];
+  const sites=[];
+  let index=0;
+  groves.forEach(([cx,cz,rx,rz],grove)=>{
+    const target=grove===3?32:grove===1||grove===4?27:22;
+    let added=0;
+    for(let attempt=0;attempt<target*18&&added<target;attempt++,index++){
+      const angle=seeded(index,131)*Math.PI*2;
+      const radius=Math.sqrt(seeded(index,137));
+      const x=cx+Math.cos(angle)*rx*radius;
+      const z=cz+Math.sin(angle)*rz*radius;
+      if(!dawn?.polygon?.length||!pointInPolygon(x,z,dawn.polygon)||!isVegetationClearance(x,z))continue;
+      sites.push({x,z,scale:.78+seeded(index,139)*.62,yaw:seeded(index,149)*Math.PI*2});
+      added++;
+    }
+  });
+  return sites;
+}
+
 export async function loadEnvironmentAssets(world) {
   const loader = new GLTFLoader();
   const report = { grass: 0, rocks: 0, trees: 0, plants: 0, waveMeshes: 0, fishReady: false };
@@ -124,23 +185,33 @@ export async function loadEnvironmentAssets(world) {
     });
   } else console.warn('Optional rock model could not load.',rockResult.reason);
 
+  // Use procedural Y-up trees for the main forest. The imported pack's
+  // internal mesh axes are inconsistent, so rotating its roots alone cannot
+  // guarantee upright trunks. Keep the GLTF loaded for future asset review.
   if (forestResult.status === 'fulfilled') {
-    // Each Background_Tree_Atlas node is an isolated tree; never clone RootNode.
-    const treeSources=extractNamedObjects(forestResult.value.scene,/^Background_Tree_Atlas(?:\.\d+)?$/);
-    const sites=sampleIslandSites(dawn,92,41);
+    const sites=sampleForestSites(dawn);
     sites.forEach((site,index)=>{
-      if(!treeSources.length)return;
-      const tree=prepareModel(treeSources[index%treeSources.length].clone(true),{castShadow:true,receiveShadow:true});
-      const tier=index%29===0?2.15:index%9===0?1.55:index%4===0?1.12:0.62;
-      fitToHeight(tree,7.5+site.scale*2.5);
-      tree.scale.multiplyScalar(tier);
-      // Force a pure vertical-axis yaw after scaling; no pitch/roll survives.
-      tree.rotation.set(0,site.yaw,0);
+      const tree=createUprightTree(index+1);
+      const size=site.scale*(index%23===0?1.55:index%7===0?1.22:1);
+      tree.scale.setScalar(size);
+      tree.rotation.y=site.yaw;
       const groundY=world.getGroundHeightAt?.(new THREE.Vector3(site.x,0,site.z),dawn)??anchorY;
-      tree.position.set(site.x,groundY+tree.position.y,site.z);
-      world.scene.add(tree);report.trees++;
+      tree.position.set(site.x,groundY,site.z);
+      world.scene.add(tree);
+      report.trees++;
     });
-  } else console.warn('Optional forest tree pack could not load.',forestResult.reason);
+  } else {
+    // Procedural fallback still creates the forest if the optional pack fails.
+    sampleForestSites(dawn).forEach((site,index)=>{
+      const tree=createUprightTree(index+1);
+      tree.scale.setScalar(site.scale);
+      tree.rotation.y=site.yaw;
+      const groundY=world.getGroundHeightAt?.(new THREE.Vector3(site.x,0,site.z),dawn)??anchorY;
+      tree.position.set(site.x,groundY,site.z);
+      world.scene.add(tree);
+      report.trees++;
+    });
+  }
 
   // One animated crest mesh adds a readable breaking-wave accent offshore.
   // The base ocean remains the primary water surface and continues its existing
