@@ -473,10 +473,21 @@ class OnePieceGame {
       const shipPosition = this.ship.mesh.position;
       let landing = null;
 
+      // The pier overlaps the larger Dawn mainland land polygon. Prefer its
+      // actual raised deck surface when the ship is beside the Foosha dock.
+      if (Math.abs(shipPosition.x - 5) < 12 && shipPosition.z > 15 && shipPosition.z < 68) {
+        const dockPosition = new THREE.Vector3(
+          THREE.MathUtils.clamp(shipPosition.x, 0.8, 9.2),
+          2.75,
+          THREE.MathUtils.clamp(shipPosition.z, 23, 57)
+        );
+        landing = { island: { groundY: 2.75 }, position: dockPosition, distance: shipPosition.distanceTo(dockPosition) };
+      }
+
       // Search inward from the ship for the closest point that belongs to each island.
       // This respects Dawn Island's polygon coastline and prevents false matches to its
       // large bounding radius when the ship is actually beside another island.
-      for (const island of islands) {
+      if (!landing) for (const island of islands) {
         if (!island?.center) continue;
         const outward = new THREE.Vector3(
           shipPosition.x - island.center.x, 0,
