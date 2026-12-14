@@ -541,7 +541,7 @@ export class PlayerController {
       this.updateAnimation();
 
       // The centralized adventure camera owns the view; do not write the camera twice per frame.
-return;
+      return;
     }
 
     // Jump input only triggers once per key press.
@@ -666,7 +666,7 @@ return;
     this.updateAnimation();
 
     // Camera update is centralized in adventure-upgrade.js to avoid competing transforms.
-}
+  }
 
   updateAnimation() {
     if (
