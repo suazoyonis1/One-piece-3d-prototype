@@ -45,3 +45,13 @@ The existing character, quests, enemies, ship, island and minimap code remain th
 - The Foosha pier is recognized as walkable ground, with an 8-unit shallow-water wading apron that slopes toward the sea. Beyond that safe depth, the player returns to the last safe shoreline position.
 
 - The Foosha dock is prioritized over the overlapping Dawn mainland polygon for both player ground height and disembark placement; the boat collision exemption covers that same pier corridor.
+
+
+## V10 terrain, ocean, character and travel pass
+- Dawn Island's mainland mesh is now subdivided and displaced using a deterministic terrain-height function: the coastline rises from a sandy low shore into rolling foothills and a Mount Colubo ridge.
+- The exact Dawn terrain-height function is shared with player grounding and imported grass/rock/forest/mountain placement, reducing floating props and mismatched walkable heights.
+- A mainland shoreline foam line follows the actual island outline and pulses subtly; the existing multi-frequency animated ocean waves, moving surface textures and reflections are retained and strengthened.
+- Ambient/hemisphere and sunlight fill were increased, distance fog was softened, and the camera FOV/follow distance were widened. Sailing camera framing uses the stable ship deck datum rather than the boat's bobbing render position.
+- The missing browser GLTF request for Luffy was removed. The game now uses its detailed articulated procedural Luffy model (straw hat, red vest, facial features, layered clothing and animation) without a guaranteed 404. The Blender source remains in the repository but still needs an exported GLB/GLTF to use that exact source mesh.
+- Boat travel now has an additional collision buffer around the Foosha pier deck as well as island shoreline checks; disembarking uses the shared terrain height.
+- Validation: source-level checks only. A live GitHub Pages WebGL playtest, device performance test, and visual inspection of every external GLTF asset are still required.
