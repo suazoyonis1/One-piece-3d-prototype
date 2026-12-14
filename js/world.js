@@ -547,21 +547,68 @@ export class World {
     });
 
     const island = new THREE.Mesh(
-      new THREE.CylinderGeometry(
-        radius,
-        radius + 7,
-        groundY * 2,
-        96,
-        2
-      ),
+      new THREE.CylinderGeometry(radius, radius + 7, groundY * 2, 96, 2),
       material
     );
 
     island.position.set(center.x, 0, center.z);
     island.receiveShadow = true;
     island.castShadow = true;
-
     this.scene.add(island);
+
+    // Foosha is the starting area shown most often on mobile. Keep its village
+    // streets level, but roll the outer green into a soft sandy beach and low hills.
+    if (id === 'foosha') {
+      this.fooshaTerrainHeight = (x, z) => {
+        const dx = x - center.x, dz = z - center.z;
+        const radial = Math.hypot(dx, dz);
+        if (radial > radius) return 0.18;
+        const beach = THREE.MathUtils.smoothstep(radius - radial, 0, 10);
+        const base = THREE.MathUtils.lerp(0.28, groundY, beach);
+        if (isTownOrPathZone(x, z)) return groundY;
+        const westHill = 1.35 * Math.exp(-(((x+24)*(x+24))/250 + ((z-7)*(z-7))/430));
+        const eastHill = 1.05 * Math.exp(-(((x-25)*(x-25))/320 + ((z+19)*(z+19))/380));
+        const inlandRoll = .28 * Math.sin(x*.12) * Math.cos(z*.1) * beach;
+        return base + (westHill + eastHill + inlandRoll) * beach;
+      };
+
+      const radialSegments = 20, angularSegments = 128;
+      const vertices = [], colors = [], indices = [];
+      const sand = new THREE.Color(0xd5c19a), grass = new THREE.Color(0x91a96c);
+      for (let ring = 0; ring <= radialSegments; ring++) {
+        const r = radius * ring / radialSegments;
+        for (let slice = 0; slice <= angularSegments; slice++) {
+          const angle = slice / angularSegments * Math.PI * 2;
+          const x = Math.cos(angle) * r, z = Math.sin(angle) * r;
+          const height = this.fooshaTerrainHeight(center.x + x, center.z + z);
+          vertices.push(x, height - groundY, z);
+          const tint = grass.clone().lerp(sand, 1 - THREE.MathUtils.smoothstep(radius - r, 1, 11));
+          colors.push(tint.r, tint.g, tint.b);
+        }
+      }
+      for (let ring = 0; ring < radialSegments; ring++) {
+        for (let slice = 0; slice < angularSegments; slice++) {
+          const a = ring * (angularSegments + 1) + slice;
+          const b = a + angularSegments + 1;
+          indices.push(a, b, a + 1, b, b + 1, a + 1);
+        }
+      }
+      const terrainGeometry = new THREE.BufferGeometry();
+      terrainGeometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+      terrainGeometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      terrainGeometry.setIndex(indices);
+      terrainGeometry.computeVertexNormals();
+      const terrainMaterial = new THREE.MeshStandardMaterial({
+        map: texture, bumpMap: texture, bumpScale: .12,
+        vertexColors: true, roughness: .96
+      });
+      const terrainSurface = new THREE.Mesh(terrainGeometry, terrainMaterial);
+      terrainSurface.position.set(center.x, groundY, center.z);
+      terrainSurface.receiveShadow = true;
+      terrainSurface.castShadow = false;
+      this.scene.add(terrainSurface);
+      this.fooshaTerrainMesh = terrainSurface;
+    }
 
     // Soft sandy shoreline gives each island a readable edge against the sea.
     const shoreline = new THREE.Mesh(
@@ -574,12 +621,12 @@ export class World {
       })
     );
     shoreline.rotation.x = -Math.PI / 2;
-    shoreline.position.set(center.x, groundY + 0.09, center.z);
+    shoreline.position.set(center.x, id === 'foosha' ? 0.38 : groundY + 0.09, center.z);
     shoreline.receiveShadow = true;
     this.scene.add(shoreline);
     this.foamRings ||= [];
     const foam=new THREE.Mesh(new THREE.TorusGeometry(radius*1.012,.48,5,144),new THREE.MeshBasicMaterial({color:0xd9f3e8,transparent:true,opacity:.18,depthWrite:false}));
-    foam.rotation.x=-Math.PI/2;foam.position.set(center.x,groundY+.12,center.z);this.scene.add(foam);this.foamRings.push(foam);
+    foam.rotation.x=-Math.PI/2;foam.position.set(center.x,id === 'foosha' ? .46 : groundY+.12,center.z);this.scene.add(foam);this.foamRings.push(foam);
 
     this.islands.push({
       id,
@@ -658,7 +705,8 @@ export class World {
         }
         this.windFoliage.push({object:crown,phase:Math.random()*6.28,amount:.018});
       }
-      tree.position.set(x,groundY,z);tree.rotation.y=Math.random()*Math.PI*2;this.scene.add(tree);
+      const treeGround = this.getGroundHeightAt(new THREE.Vector3(x,0,z)) ?? groundY;
+      tree.position.set(x,treeGround,z);tree.rotation.y=Math.random()*Math.PI*2;this.scene.add(tree);
     }
 
     // Broken rock clusters, grass tufts and fern-like ground cover add height variation.
@@ -672,7 +720,8 @@ export class World {
       for(let k=0;k<rockPos.count;k++){const n=1+.075*Math.sin(rockPos.getX(k)*7.3+i)*Math.cos(rockPos.getZ(k)*6.1-i*.4);rockPos.setXYZ(k,rockPos.getX(k)*n,rockPos.getY(k)*n,rockPos.getZ(k)*n);}
       rockGeo.computeVertexNormals();
       const rock=new THREE.Mesh(rockGeo,rockMaterials[i%rockMaterials.length]);
-      rock.position.set(rockX,groundY+sz*.28,rockZ);
+      const rockGround = this.getGroundHeightAt(new THREE.Vector3(rockX,0,rockZ)) ?? groundY;
+      rock.position.set(rockX,rockGround+sz*.28,rockZ);
       rock.scale.set(1.2,.62,.9);rock.rotation.set(Math.random(),Math.random(),Math.random());rock.castShadow=true;rock.receiveShadow=true;this.scene.add(rock);
     }
     const earthMat=new THREE.MeshStandardMaterial({map:grassTexture,bumpMap:grassTexture,bumpScale:.11,color:0x8ab36a,roughness:1});
@@ -681,7 +730,8 @@ export class World {
       const moundX=center.x+Math.cos(a)*d, moundZ=center.z+Math.sin(a)*d;
       if (isTownOrPathZone(moundX, moundZ)) continue;
       const mound=new THREE.Mesh(new THREE.SphereGeometry(1,20,14),earthMat);
-      mound.position.set(moundX,groundY-.12,moundZ);
+      const moundGround = this.getGroundHeightAt(new THREE.Vector3(moundX,0,moundZ)) ?? groundY;
+      mound.position.set(moundX,moundGround-.12,moundZ);
       mound.scale.set(3.2+Math.random()*3.5,.28+Math.random()*.22,2.8+Math.random()*3.2);
       mound.rotation.y=Math.random()*Math.PI;mound.receiveShadow=true;this.scene.add(mound);
     }
@@ -693,7 +743,8 @@ export class World {
         const blade=new THREE.Mesh(new THREE.ConeGeometry(.075,.48+Math.random()*.35,5),leafMats[(i+j)%leafMats.length]);
         blade.position.set((Math.random()-.5)*.24,.2, (Math.random()-.5)*.24);blade.rotation.z=(Math.random()-.5)*.65;blade.rotation.x=(Math.random()-.5)*.45;tuft.add(blade);
       }
-      tuft.position.set(x,groundY+.02,z);this.scene.add(tuft);
+      const tuftGround = this.getGroundHeightAt(new THREE.Vector3(x,0,z)) ?? groundY;
+      tuft.position.set(x,tuftGround+.02,z);this.scene.add(tuft);
     }
 
     // Bushes with varied clumps rather than uniform green spheres.
@@ -706,7 +757,8 @@ export class World {
         const blob=new THREE.Mesh(new THREE.IcosahedronGeometry(.78+Math.random()*.25,1),leafMats[(i+j)%leafMats.length]);
         blob.position.set((j-1)*.55,Math.random()*.22,Math.sin(j*2)*.28);blob.scale.set(1,.72,.9);blob.castShadow=true;bush.add(blob);
       }
-      bush.position.set(x,groundY+.42,z);this.scene.add(bush);
+      const bushGround = this.getGroundHeightAt(new THREE.Vector3(x,0,z)) ?? groundY;
+      bush.position.set(x,bushGround+.42,z);this.scene.add(bush);
     }
 
     // Flowers
@@ -771,7 +823,8 @@ export class World {
       centerDot.position.y = 0.59;
       flower.add(centerDot);
 
-      flower.position.set(flowerX, groundY, flowerZ);
+      const flowerGround = this.getGroundHeightAt(new THREE.Vector3(flowerX,0,flowerZ)) ?? groundY;
+      flower.position.set(flowerX, flowerGround, flowerZ);
 
       this.scene.add(flower);
     }
@@ -1444,6 +1497,9 @@ for (const endZ of [-depth / 2 - 0.12, depth / 2 + 0.12]) {
     if (island.id === 'dawn-mainland' && typeof this.dawnTerrainHeight === 'function') {
       return this.dawnTerrainHeight(pos.x, pos.z);
     }
+    if (island.id === 'foosha' && typeof this.fooshaTerrainHeight === 'function') {
+      return this.fooshaTerrainHeight(pos.x, pos.z);
+    }
     return island.groundY ?? 0.2;
   }
 
@@ -1496,7 +1552,7 @@ for (const endZ of [-depth / 2 - 0.12, depth / 2 + 0.12]) {
       // getIslandAt() already handles actual land; this is only the shallow-water apron.
       if (edgeDistance >= 0 && edgeDistance <= maxWadeDistance && (!best || edgeDistance < best.distance)) {
         const blend = edgeDistance / maxWadeDistance;
-        const shoreBase = island.id === 'dawn-mainland' ? 0.28 : (island.groundY ?? 0.2);
+        const shoreBase = ['dawn-mainland','foosha'].includes(island.id) ? 0.28 : (island.groundY ?? 0.2);
         best = {
           distance: edgeDistance,
           height: THREE.MathUtils.lerp(shoreBase, 0.12, blend)
