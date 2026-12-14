@@ -11,7 +11,6 @@ export function installAdventureUpgrade(game) {
     dragging: false, pointerId: null, lastX: 0, lastY: 0,
     lastPlayerYaw: player.mesh.rotation.y, audio: null, muted: false,
     footstepTimer: 0,
-    touchKeys: { KeyW: false, KeyS: false, KeyA: false, KeyD: false },
     stick: { active: false, pointerId: null, centerX: 0, centerY: 0, x: 0, y: 0 }
   };
 
@@ -225,7 +224,6 @@ export function installAdventureUpgrade(game) {
     state.stick.active = false;
     state.stick.x = 0;
     state.stick.y = 0;
-    state.touchKeys = { KeyW: false, KeyS: false, KeyA: false, KeyD: false };
   });
 
   const raycaster = new THREE.Raycaster();
@@ -244,7 +242,8 @@ export function installAdventureUpgrade(game) {
   function getInput(physicalKeys = {}) {
     const merged = { ...physicalKeys };
     for (const key of ['KeyW', 'KeyS', 'KeyA', 'KeyD']) {
-      merged[key] = !!(physicalKeys[key] || state.touchKeys[key]);
+      const touchKey = state.stick.active && (key === 'KeyW' ? state.stick.y < -0.18 : key === 'KeyS' ? state.stick.y > 0.28 : key === 'KeyA' ? state.stick.x < -0.2 : state.stick.x > 0.2);
+      merged[key] = !!(physicalKeys[key] || touchKey);
     }
     return merged;
   }
