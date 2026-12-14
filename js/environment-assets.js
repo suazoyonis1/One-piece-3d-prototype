@@ -71,7 +71,7 @@ export async function loadEnvironmentAssets(world) {
     positions.forEach(([x, z], index) => {
       const patch = grass.clone(true);
       fitToHeight(patch, 3.6 + (index % 4) * 0.35);
-      patch.position.y += anchorY;
+      patch.position.y += world.getGroundHeightAt?.(new THREE.Vector3(anchor.x + x, 0, anchor.z + z + 75), dawn) ?? anchorY;
       patch.position.x += anchor.x + x;
       patch.position.z += anchor.z + z + 75;
       patch.rotation.y = (index * 2.399) % (Math.PI * 2);
@@ -93,7 +93,7 @@ export async function loadEnvironmentAssets(world) {
     placements.forEach(([x, z, factor], index) => {
       const rock = rockSource.clone(true);
       fitToHeight(rock, 4.4 * factor);
-      rock.position.y += anchorY;
+      rock.position.y += world.getGroundHeightAt?.(new THREE.Vector3(anchor.x + x, 0, anchor.z + z + 75), dawn) ?? anchorY;
       rock.position.x += anchor.x + x;
       rock.position.z += anchor.z + z + 75;
       rock.rotation.y = index * 1.71;
@@ -109,7 +109,7 @@ export async function loadEnvironmentAssets(world) {
     // grove as a landmark rather than cloning all 30 meshes across the map.
     const grove = prepareModel(forestResult.value.scene, { castShadow: false });
     fitToHeight(grove, 24);
-    grove.position.y += anchorY;
+    grove.position.y += world.getGroundHeightAt?.(new THREE.Vector3(anchor.x - 154, 0, anchor.z - 178), dawn) ?? anchorY;
     grove.position.x += anchor.x - 154;
     grove.position.z += anchor.z - 178;
     grove.rotation.y = -0.28;
@@ -196,7 +196,7 @@ export async function loadEnvironmentAssets(world) {
     // inside the Dawn mainland outline instead of beyond its eastern shore.
     mountainLandscape.position.x += anchor.x + 28;
     mountainLandscape.position.z += anchor.z - 165;
-    mountainLandscape.position.y += anchorY - 0.35;
+    mountainLandscape.position.y += (world.getGroundHeightAt?.(new THREE.Vector3(anchor.x + 28, 0, anchor.z - 165), dawn) ?? anchorY) - 0.35;
     mountainLandscape.traverse((object) => {
       if (!object.isMesh) return;
       object.castShadow = false;
