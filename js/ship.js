@@ -20,7 +20,7 @@ function distanceToSegment(x, z, ax, az, bx, bz) {
 
 function blockedByShoreline(position, island, clearance = 4.2) {
   // Keep the Foosha pier corridor open so the ship can reach the dock.
-  if (island.id === 'foosha' && Math.abs(position.x - 5) < 7.2 && position.z > 20 && position.z < 64) return false;
+  if (Math.abs(position.x - 5) < 7.2 && position.z > 20 && position.z < 64) return false;
   if (island.polygon?.length) {
     const polygon = island.polygon;
     if (pointInPolygon(position.x, position.z, polygon)) return true;
