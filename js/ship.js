@@ -21,6 +21,7 @@ function distanceToSegment(x, z, ax, az, bx, bz) {
 function signedShoreDistance(position, island) {
   // Keep the Foosha pier corridor open across both overlapping island shapes.
   if (Math.abs(position.x - 5) < 7.2 && position.z > 20 && position.z < 64) return Infinity;
+  if (island.id === 'logue' && Math.abs(position.x + 92) < 9 && position.z > -578 && position.z < -515) return Infinity;
   if (island.polygon?.length) {
     const polygon = island.polygon;
     let edgeDistance = Infinity;
@@ -33,12 +34,11 @@ function signedShoreDistance(position, island) {
   return Math.hypot(position.x - island.center.x, position.z - island.center.z) - island.radius;
 }
 
-function signedDockDistance(position) {
-  // Foosha pier deck: boats stop just offshore, where players can still disembark.
-  const dx = Math.max(Math.abs(position.x - 5) - 6, 0);
-  const dz = Math.max(Math.abs(position.z - 40) - 17.5, 0);
+function signedDockDistance(position, dock) {
+  const dx = Math.max(Math.abs(position.x - dock.x) - dock.halfX, 0);
+  const dz = Math.max(Math.abs(position.z - dock.z) - dock.halfZ, 0);
   const outside = Math.hypot(dx, dz);
-  const inside = Math.min(Math.max(Math.abs(position.x - 5) - 6, Math.abs(position.z - 40) - 17.5), 0);
+  const inside = Math.min(Math.max(Math.abs(position.x - dock.x) - dock.halfX, Math.abs(position.z - dock.z) - dock.halfZ), 0);
   return outside + inside;
 }
 
@@ -115,14 +115,17 @@ export class PirateShip {
     let blocked = false;
     if (Math.abs(travel) > 0.001) {
       const samples = Math.max(1, Math.ceil(Math.abs(travel) / 1.5));
-      const startDock = signedDockDistance(start) - 4.0;
-      const endDock = signedDockDistance(proposed) - 4.0;
-      if (startDock < 0 && endDock <= startDock + 0.02) blocked = true;
-      else if (startDock >= 0) {
-        for (let i = 1; i <= samples; i++) {
-          const sample = start.clone().lerp(proposed, i / samples);
-          if (signedDockDistance(sample) < 4.0) { blocked = true; break; }
+      for (const dock of world?.dockColliders || []) {
+        const startDock = signedDockDistance(start, dock) - 4.0;
+        const endDock = signedDockDistance(proposed, dock) - 4.0;
+        if (startDock < 0 && endDock <= startDock + 0.02) { blocked = true; break; }
+        if (startDock >= 0) {
+          for (let i = 1; i <= samples; i++) {
+            const sample = start.clone().lerp(proposed, i / samples);
+            if (signedDockDistance(sample, dock) < 4.0) { blocked = true; break; }
+          }
         }
+        if (blocked) break;
       }
     }
     if (!blocked && world?.islands?.length && Math.abs(travel) > 0.001) {
