@@ -5,6 +5,7 @@ import { PlayerController } from './player.js';
 import { PirateShip } from './ship.js';
 import { spawnWorldEntities, Enemy } from './entities.js';
 import { QuestManager } from './quests.js';
+import { installAdventureUpgrade } from './adventure-upgrade.js';
 
 class OnePieceGame {
   constructor() {
@@ -34,8 +35,9 @@ class OnePieceGame {
         powerPreference: 'high-performance'
       });
 
+      this.isMobileDevice = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 760;
       this.renderer.setPixelRatio(
-        Math.min(window.devicePixelRatio || 1, 1.75)
+        Math.min(window.devicePixelRatio || 1, this.isMobileDevice ? 1.25 : 1.65)
       );
 
       this.renderer.setSize(
@@ -44,7 +46,7 @@ class OnePieceGame {
       );
 
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.enabled = !this.isMobileDevice;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 1.12;
@@ -102,6 +104,7 @@ class OnePieceGame {
 
       // Start game
       this.bindEvents();
+      this.adventureUpgrade = installAdventureUpgrade(this);
       // The title card is an arrival moment, not a permanent gameplay overlay.
       window.setTimeout(() => {
         document.getElementById('world-brand')?.classList.add('intro-dismissed');
@@ -602,19 +605,22 @@ class OnePieceGame {
 
       this.world.update(dt,this.camera);
 
+      const inputKeys = this.adventureUpgrade ? this.adventureUpgrade.getInput(this.keys) : this.keys;
       this.ship.update(
         dt,
-        this.keys,
+        inputKeys,
         this.world
       );
 
       this.player.update(
         dt,
-        this.keys,
+        inputKeys,
         this.world,
         this.isSailing,
         this.ship
       );
+      this.adventureUpgrade?.updateCamera(dt);
+      this.adventureUpgrade?.postUpdate(dt);
       if(!this.isSailing) this.world.resolvePlayerCollision?.(this.player.mesh.position);
 
       // Nearby residents run their daily routines; distant island populations are culled.
