@@ -170,6 +170,7 @@ export class World {
     this.clouds = [];
     this.buildingColliders = [];
     this.doorObjects = [];
+    this.dockColliders = [];
 
     // Sky
     this.scene.background = new THREE.Color(0x83d2ee);
@@ -442,6 +443,7 @@ export class World {
     }
     harbor.position.set(-92,groundY,-548);
     this.scene.add(harbor);
+    this.dockColliders.push({ name:'Loguetown Harbor', x:-92, z:-548, halfX:6, halfZ:17, groundY });
   }
 
   createReverseMountain() {
@@ -1101,6 +1103,7 @@ for (const endZ of [-depth / 2 - 0.12, depth / 2 + 0.12]) {
 
     dock.position.set(5, 2.5, 40);
     this.scene.add(dock);
+    this.dockColliders.push({ name:'Foosha Village Pier', x:5, z:40, halfX:4.5, halfZ:17.5, groundY:2.75 });
   }
 
   createVillageProps() {
@@ -1443,7 +1446,24 @@ for (const endZ of [-depth / 2 - 0.12, depth / 2 + 0.12]) {
 
   getDockGroundAt(pos) {
     if (!pos) return null;
-    return Math.abs(pos.x - 5) <= 4.8 && pos.z >= 22.5 && pos.z <= 57.5 ? 2.75 : null;
+    const dock = (this.dockColliders || []).find(d =>
+      Math.abs(pos.x - d.x) <= d.halfX && Math.abs(pos.z - d.z) <= d.halfZ
+    );
+    return dock ? dock.groundY : null;
+  }
+
+  getDockLanding(pos, approachRange = 20) {
+    if (!pos) return null;
+    let best = null;
+    for (const dock of this.dockColliders || []) {
+      const x = THREE.MathUtils.clamp(pos.x, dock.x - dock.halfX + .8, dock.x + dock.halfX - .8);
+      const z = THREE.MathUtils.clamp(pos.z, dock.z - dock.halfZ + .8, dock.z + dock.halfZ - .8);
+      const distance = Math.hypot(pos.x - x, pos.z - z);
+      if (distance <= approachRange && (!best || distance < best.distance)) {
+        best = { position: new THREE.Vector3(x, dock.groundY, z), groundY: dock.groundY, distance, name: dock.name };
+      }
+    }
+    return best;
   }
 
   getShoreGroundAt(pos, maxWadeDistance = 8) {
