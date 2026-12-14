@@ -105,3 +105,29 @@ body:after{content:"";position:fixed;inset:10px;z-index:3;pointer-events:none;bo
   .mobile-action{width:55px;height:46px;font-size:8px}
   #adventure-navigation{bottom:135px}
 }
+
+/* V8 phone-first HUD: clear the center and separate touch zones. */
+@media (max-width:760px), (pointer:coarse) {
+ body:before,body:after,#world-brand,#bottom-compass,#adventure-navigation,#controls-bar {display:none!important}
+ #hud-top-left{position:fixed;top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));width:auto;z-index:30;gap:0}
+ #hud-top-left .stat-panel,#hud-top-left #abilities-panel{display:none}
+ #hud-top-right{position:fixed;top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));right:auto;align-items:flex-start;z-index:28}
+ #minimap-container{width:clamp(76px,20vw,104px);padding:4px;border-radius:50%;background:rgba(5,24,35,.48);border:1px solid #ffeec077;backdrop-filter:blur(7px)}
+ #minimap-container:before,#minimap-container:after,#island-label{display:none}
+ #minimap-canvas{width:100%;height:auto;aspect-ratio:1;border-radius:50%;margin:0;border:1px solid #ffeec0}
+ #quest-panel{display:none;position:fixed;top:calc(70px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));right:auto;width:min(260px,calc(100vw - 24px));max-height:34vh;overflow:auto}
+ body.mobile-hud-expanded #hud-top-left .stat-panel{display:block;width:min(260px,calc(100vw - 24px));margin-top:8px}
+ body.mobile-hud-expanded #hud-top-right #quest-panel{display:block}
+ #mobile-hud-toggle{position:fixed;z-index:45;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));width:42px;height:42px;border:1px solid #f4d99a99;border-radius:50%;color:#fff3d6;background:rgba(7,28,42,.52);backdrop-filter:blur(9px);font:800 11px Inter,sans-serif}
+ #mobile-compact-stats{position:fixed;z-index:31;top:calc(88px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));display:flex;flex-direction:column;gap:3px;padding:6px 8px;border-radius:10px;background:rgba(5,24,35,.42);border:1px solid #ffeec03d;color:#fff1d0;font:700 9px Inter,sans-serif;pointer-events:none;backdrop-filter:blur(7px)}
+ #mobile-joystick{left:calc(14px + env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom));width:clamp(82px,23vw,112px);height:clamp(82px,23vw,112px);opacity:.64}
+ #mobile-action-controls{right:calc(12px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:min(43vw,206px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;z-index:42}
+ .mobile-action{min-width:0;min-height:clamp(38px,10vw,48px);padding:6px 4px;border-radius:999px;background:rgba(7,28,42,.48);border:1px solid #ffebbe8c;color:#fff2d1;box-shadow:0 3px 12px #00152244;backdrop-filter:blur(8px);font-size:9px;letter-spacing:.5px}
+ .mobile-action.camera-action,.mobile-action.audio-action{min-height:34px}
+ #mobile-camera-zone{right:0;top:20%;bottom:30%;width:48%}
+ #interact-prompt{bottom:calc(128px + env(safe-area-inset-bottom));max-width:70vw;white-space:normal;text-align:center}
+ #dialogue-box{bottom:calc(112px + env(safe-area-inset-bottom));max-height:38vh;overflow:auto}
+ #banner-alert{top:calc(58px + env(safe-area-inset-top));max-width:84vw;text-align:center}
+}
+@media(max-width:390px){#mobile-action-controls{width:44vw;gap:6px}.mobile-action{font-size:8px;min-height:36px}}
+@media(min-width:761px) and (pointer:fine){#mobile-hud-toggle,#mobile-compact-stats{display:none!important}}

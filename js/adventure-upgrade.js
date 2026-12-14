@@ -7,7 +7,7 @@ export function installAdventureUpgrade(game) {
   const touch = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 760;
   const state = {
     yaw: player.camYaw ?? Math.PI, pitch: player.camPitch ?? 0.32,
-    distance: touch ? 7.2 : 8.4, firstPerson: false,
+    distance: touch ? 9.0 : 8.8, firstPerson: false,
     dragging: false, pointerId: null, lastX: 0, lastY: 0,
     lastPlayerYaw: player.mesh.rotation.y, audio: null, muted: false,
     footstepTimer: 0,
@@ -36,6 +36,22 @@ export function installAdventureUpgrade(game) {
     '<button type="button" class="mobile-action audio-action" data-action="audio">SOUND ON</button>'
   ].join('');
   document.body.appendChild(actions);
+  const compactStats = document.createElement('div');
+  compactStats.id = 'mobile-compact-stats';
+  compactStats.innerHTML = '<span id="mobile-hp">HP 100</span><span id="mobile-stamina">STA 100</span><span id="mobile-berries">B 500 · LV 1</span>';
+  document.body.appendChild(compactStats);
+  const hudToggle = document.createElement('button');
+  hudToggle.id = 'mobile-hud-toggle';
+  hudToggle.type = 'button';
+  hudToggle.textContent = 'HUD';
+  hudToggle.setAttribute('aria-expanded', 'false');
+  hudToggle.setAttribute('aria-label', 'Toggle full stats and quest panel');
+  hudToggle.addEventListener('click', () => {
+    const expanded = document.body.classList.toggle('mobile-hud-expanded');
+    hudToggle.setAttribute('aria-expanded', String(expanded));
+    hudToggle.textContent = expanded ? 'CLOSE' : 'HUD';
+  });
+  document.body.appendChild(hudToggle);
 
   function unlockAudio() {
     if (state.audio) {
@@ -253,12 +269,12 @@ export function installAdventureUpgrade(game) {
     if (!state.dragging) state.yaw += yawChange;
     state.lastPlayerYaw = player.mesh.rotation.y;
     const distance = state.firstPerson ? 0.18 : state.distance;
-    const height = state.firstPerson ? 2.75 : 2.2;
+    const height = state.firstPerson ? 2.75 : (touch ? 2.65 : 2.35);
     target.set(player.mesh.position.x, player.mesh.position.y + height, player.mesh.position.z);
     const horizontal = Math.cos(state.pitch) * distance;
     desired.set(
       target.x - Math.sin(state.yaw) * horizontal + (state.firstPerson ? 0 : 0.62),
-      target.y + Math.sin(state.pitch) * distance + (state.firstPerson ? 0 : 0.45),
+      target.y + Math.sin(state.pitch) * distance + (state.firstPerson ? 0 : (touch ? 0.62 : 0.5)),
       target.z - Math.cos(state.yaw) * horizontal
     );
     if (!state.firstPerson && collisionMeshes.length) {
@@ -276,6 +292,12 @@ export function installAdventureUpgrade(game) {
   }
 
   function postUpdate(dt) {
+    const hp = document.getElementById('mobile-hp');
+    const stamina = document.getElementById('mobile-stamina');
+    const berries = document.getElementById('mobile-berries');
+    if (hp) hp.textContent = 'HP ' + Math.round(player.hp ?? 100);
+    if (stamina) stamina.textContent = 'STA ' + Math.round(player.stamina ?? 100);
+    if (berries) berries.textContent = 'B ' + Math.round(player.berries ?? 0) + ' · LV ' + (player.level ?? 1);
     if (!state.audio || state.muted) return;
     const moving = player.animationState === 'walk' || player.animationState === 'run';
     if (moving) {

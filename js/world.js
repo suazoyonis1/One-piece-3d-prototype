@@ -179,14 +179,14 @@ export class World {
     // Natural lighting
     const ambient = new THREE.HemisphereLight(
       0xd7f3ff,
-      0x53694a,
-      1.75
+      0x647b58,
+      2.15
     );
 
     this.ambientLight = ambient;
     this.scene.add(ambient);
 
-    const sun = new THREE.DirectionalLight(0xffedc7, 3.15);
+    const sun = new THREE.DirectionalLight(0xffedc7, 3.45);
 
     sun.position.set(120, 180, 100);
     sun.castShadow = true;
@@ -1446,8 +1446,8 @@ for (const endZ of [-depth / 2 - 0.12, depth / 2 + 0.12]) {
     const cycle = (this.waterTime / 240) * Math.PI * 2;
     const daylight = THREE.MathUtils.clamp((Math.sin(cycle - Math.PI / 2) + 0.18) / 1.18, 0, 1);
     const smoothDay = daylight * daylight * (3 - 2 * daylight);
-    this.ambientLight.intensity = 0.42 + smoothDay * 1.58;
-    this.sunLight.intensity = 0.12 + smoothDay * 2.88;
+    this.ambientLight.intensity = 0.72 + smoothDay * 1.58;
+    this.sunLight.intensity = 0.28 + smoothDay * 2.92;
     this.sunLight.position.set(Math.cos(cycle) * 190, 35 + smoothDay * 190, Math.sin(cycle) * 150);
     this.moonLight.position.set(-this.sunLight.position.x,Math.max(70,this.sunLight.position.y*.72),-this.sunLight.position.z);
     if(this.sunDisc){
